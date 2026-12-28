@@ -6,37 +6,31 @@ import {
   Check,
   Copy,
   Crop,
+  Cursor,
   EyeSlash,
   Highlighter,
   PencilSimple,
   Square,
   TextT,
+  Trash,
   X,
 } from '@phosphor-icons/react';
 
+import {
+  hitTestAnnotation,
+  hitTestHandle,
+  normalizeRect,
+  renderAnnotation,
+  renderSelectionOverlay,
+  resizeAnnotation,
+  translateAnnotation,
+  type Annotation,
+  type HandleId,
+  type Point,
+  type SelectionRect,
+  type Tool,
+} from '@/features/screenshot/annotations';
 import { pinfoldApi } from '@/shared/api/pinfold';
-
-type Tool = 'arrow' | 'rect' | 'pen' | 'highlighter' | 'blur' | 'text';
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-interface SelectionRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-type Annotation =
-  | { type: 'arrow'; color: string; start: Point; end: Point }
-  | { type: 'rect'; color: string; start: Point; end: Point }
-  | { type: 'pen'; color: string; points: Point[] }
-  | { type: 'highlighter'; color: string; points: Point[] }
-  | { type: 'blur'; start: Point; end: Point }
-  | { type: 'text'; color: string; pos: Point; text: string };
 
 const COLORS = [
   { hex: '#ef4444', label: 'Kırmızı' },
@@ -46,131 +40,9 @@ const COLORS = [
   { hex: '#18181b', label: 'Siyah' },
 ];
 
-function normalizeRect(a: Point, b: Point): SelectionRect {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
-}
-
-function drawArrow(
-  ctx: CanvasRenderingContext2D,
-  start: Point,
-  end: Point,
-  color: string,
-  scale: number,
-) {
-  const headLen = 14 * scale;
-  const angle = Math.atan2(end.y - start.y, end.x - start.x);
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = 3 * scale;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(start.x, start.y);
-  ctx.lineTo(end.x, end.y);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(end.x, end.y);
-  ctx.lineTo(
-    end.x - headLen * Math.cos(angle - Math.PI / 6),
-    end.y - headLen * Math.sin(angle - Math.PI / 6),
-  );
-  ctx.lineTo(
-    end.x - headLen * Math.cos(angle + Math.PI / 6),
-    end.y - headLen * Math.sin(angle + Math.PI / 6),
-  );
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawPixelatedBlur(
-  ctx: CanvasRenderingContext2D,
-  sourceImg: HTMLImageElement,
-  start: Point,
-  end: Point,
-  imgScaleX: number,
-  imgScaleY: number,
-  offsetX: number,
-  offsetY: number,
-) {
-  const rect = normalizeRect(start, end);
-  if (rect.w < 4 || rect.h < 4) return;
-
-  const blockSize = Math.max(8, Math.round(12 * ((imgScaleX + imgScaleY) / 2)));
-  const sx = (rect.x + offsetX) * imgScaleX;
-  const sy = (rect.y + offsetY) * imgScaleY;
-  const sw = rect.w * imgScaleX;
-  const sh = rect.h * imgScaleY;
-
-  const tinyW = Math.max(1, Math.round(sw / blockSize));
-  const tinyH = Math.max(1, Math.round(sh / blockSize));
-  const temp = document.createElement('canvas');
-  temp.width = tinyW;
-  temp.height = tinyH;
-  const tctx = temp.getContext('2d');
-  if (!tctx) return;
-
-  tctx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, tinyW, tinyH);
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(temp, 0, 0, tinyW, tinyH, rect.x, rect.y, rect.w, rect.h);
-  ctx.restore();
-}
-
-function renderAnnotation(
-  ctx: CanvasRenderingContext2D,
-  ann: Annotation,
-  sourceImg: HTMLImageElement,
-  scale: number,
-  imgScaleX: number,
-  imgScaleY: number,
-  offsetX: number,
-  offsetY: number,
-) {
-  if (ann.type === 'arrow') {
-    drawArrow(ctx, ann.start, ann.end, ann.color, scale);
-  } else if (ann.type === 'rect') {
-    const r = normalizeRect(ann.start, ann.end);
-    ctx.save();
-    ctx.strokeStyle = ann.color;
-    ctx.lineWidth = 3 * scale;
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.restore();
-  } else if (ann.type === 'pen' || ann.type === 'highlighter') {
-    if (ann.points.length < 2) return;
-    ctx.save();
-    ctx.strokeStyle = ann.color;
-    ctx.lineWidth = (ann.type === 'highlighter' ? 16 : 3) * scale;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (ann.type === 'highlighter') {
-      ctx.globalAlpha = 0.36;
-    }
-    ctx.beginPath();
-    const first = ann.points[0];
-    if (first) {
-      ctx.moveTo(first.x, first.y);
-      for (let i = 1; i < ann.points.length; i += 1) {
-        const pt = ann.points[i];
-        if (pt) ctx.lineTo(pt.x, pt.y);
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
-  } else if (ann.type === 'blur') {
-    drawPixelatedBlur(ctx, sourceImg, ann.start, ann.end, imgScaleX, imgScaleY, offsetX, offsetY);
-  } else if (ann.type === 'text') {
-    ctx.save();
-    ctx.font = `600 ${Math.round(18 * scale)}px Inter, "Segoe UI", sans-serif`;
-    ctx.fillStyle = ann.color;
-    ctx.textBaseline = 'top';
-    ctx.fillText(ann.text, ann.pos.x, ann.pos.y);
-    ctx.restore();
-  }
-}
+type Interaction =
+  | { mode: 'move'; index: number; originPt: Point; originAnn: Annotation }
+  | { mode: 'resize'; index: number; handle: HandleId; originPt: Point; originAnn: Annotation };
 
 export function ScreenshotOverlayApp() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -186,8 +58,13 @@ export function ScreenshotOverlayApp() {
   const [color, setColor] = useState<string>('#ef4444');
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [draftAnnotation, setDraftAnnotation] = useState<Annotation | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [interaction, setInteraction] = useState<Interaction | null>(null);
+  const [hoverCursor, setHoverCursor] = useState<string | null>(null);
   const [textInputPos, setTextInputPos] = useState<Point | null>(null);
+  const [editingTextIndex, setEditingTextIndex] = useState<number | null>(null);
   const [textDraft, setTextDraft] = useState('');
+  const [textFontSize, setTextFontSize] = useState(18);
   const [committing, setCommitting] = useState(false);
 
   useEffect(() => {
@@ -245,8 +122,12 @@ export function ScreenshotOverlayApp() {
       ctx.clip();
       ctx.drawImage(img, 0, 0, vw, vh);
 
-      for (const ann of annotations) {
-        renderAnnotation(ctx, ann, img, 1, imgScaleX, imgScaleY, 0, 0);
+      for (let i = 0; i < annotations.length; i += 1) {
+        if (i === editingTextIndex) continue;
+        const ann = annotations[i];
+        if (ann) {
+          renderAnnotation(ctx, ann, img, 1, imgScaleX, imgScaleY, 0, 0);
+        }
       }
       if (draftAnnotation) {
         renderAnnotation(ctx, draftAnnotation, img, 1, imgScaleX, imgScaleY, 0, 0);
@@ -256,10 +137,17 @@ export function ScreenshotOverlayApp() {
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 2;
       ctx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+
+      if (selectedIndex !== null && selectedIndex !== editingTextIndex) {
+        const selectedAnn = annotations[selectedIndex];
+        if (selectedAnn) {
+          renderSelectionOverlay(ctx, selectedAnn);
+        }
+      }
     }
 
     ctx.restore();
-  }, [annotations, draftAnnotation, selection]);
+  }, [annotations, draftAnnotation, editingTextIndex, selectedIndex, selection]);
 
   useEffect(() => {
     if (ready) {
@@ -356,15 +244,29 @@ export function ScreenshotOverlayApp() {
     }
   }, [committing, renderCroppedPngBytes]);
 
+  const handleDeleteSelected = useCallback(() => {
+    if (selectedIndex === null) return;
+    setAnnotations((prev) => prev.filter((_, idx) => idx !== selectedIndex));
+    setSelectedIndex(null);
+  }, [selectedIndex]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (textInputPos) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        void pinfoldApi.cancelScreenshotOverlay();
+        if (selectedIndex !== null) {
+          setSelectedIndex(null);
+        } else {
+          void pinfoldApi.cancelScreenshotOverlay();
+        }
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIndex !== null) {
+        event.preventDefault();
+        handleDeleteSelected();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         setAnnotations((prev) => prev.slice(0, -1));
+        setSelectedIndex(null);
       } else if (
         (event.ctrlKey || event.metaKey) &&
         event.key.toLowerCase() === 'c' &&
@@ -380,7 +282,21 @@ export function ScreenshotOverlayApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCommit, handleCopyOnly, phase, selection, textInputPos]);
+  }, [handleCommit, handleCopyOnly, handleDeleteSelected, phase, selectedIndex, selection, textInputPos]);
+
+  const findTopAnnotationAt = useCallback(
+    (pt: Point): number | null => {
+      const ctx = canvasRef.current?.getContext('2d') ?? null;
+      for (let i = annotations.length - 1; i >= 0; i -= 1) {
+        const ann = annotations[i];
+        if (ann && hitTestAnnotation(pt, ann, ctx)) {
+          return i;
+        }
+      }
+      return null;
+    },
+    [annotations],
+  );
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 || textInputPos) return;
@@ -393,6 +309,58 @@ export function ScreenshotOverlayApp() {
     }
 
     if (!selection) return;
+
+    const ctx = canvasRef.current?.getContext('2d') ?? null;
+    if (selectedIndex !== null) {
+      const selectedAnn = annotations[selectedIndex];
+      if (selectedAnn) {
+        const handle = hitTestHandle(pt, selectedAnn, ctx);
+        if (handle) {
+          event.preventDefault();
+          setInteraction({
+            mode: 'resize',
+            index: selectedIndex,
+            handle: handle.id,
+            originPt: pt,
+            originAnn: selectedAnn,
+          });
+          return;
+        }
+        if (
+          tool !== 'pen' &&
+          tool !== 'highlighter' &&
+          hitTestAnnotation(pt, selectedAnn, ctx)
+        ) {
+          event.preventDefault();
+          setInteraction({
+            mode: 'move',
+            index: selectedIndex,
+            originPt: pt,
+            originAnn: selectedAnn,
+          });
+          return;
+        }
+      }
+    }
+
+    if (tool === 'select') {
+      const hitIdx = findTopAnnotationAt(pt);
+      setSelectedIndex(hitIdx);
+      if (hitIdx !== null) {
+        const hitAnn = annotations[hitIdx];
+        if (hitAnn) {
+          event.preventDefault();
+          setInteraction({
+            mode: 'move',
+            index: hitIdx,
+            originPt: pt,
+            originAnn: hitAnn,
+          });
+        }
+      }
+      return;
+    }
+
     if (
       pt.x < selection.x ||
       pt.x > selection.x + selection.w ||
@@ -402,9 +370,13 @@ export function ScreenshotOverlayApp() {
       return;
     }
 
+    setSelectedIndex(null);
+
     if (tool === 'text') {
       event.preventDefault();
       textOpenedAtRef.current = Date.now();
+      setEditingTextIndex(null);
+      setTextFontSize(18);
       setTextInputPos(pt);
       setTextDraft('');
       return;
@@ -423,6 +395,23 @@ export function ScreenshotOverlayApp() {
     }
   };
 
+  const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (phase !== 'annotating' || textInputPos) return;
+    const pt = { x: event.clientX, y: event.clientY };
+    const hitIdx = findTopAnnotationAt(pt);
+    if (hitIdx === null) return;
+    const ann = annotations[hitIdx];
+    if (ann && ann.type === 'text') {
+      textOpenedAtRef.current = Date.now();
+      setEditingTextIndex(hitIdx);
+      setSelectedIndex(hitIdx);
+      setColor(ann.color);
+      setTextFontSize(ann.fontSize);
+      setTextInputPos(ann.pos);
+      setTextDraft(ann.text);
+    }
+  };
+
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = { x: event.clientX, y: event.clientY };
 
@@ -431,11 +420,67 @@ export function ScreenshotOverlayApp() {
       return;
     }
 
-    if (!draftAnnotation) return;
-    if (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect' || draftAnnotation.type === 'blur') {
-      setDraftAnnotation({ ...draftAnnotation, end: pt });
-    } else if (draftAnnotation.type === 'pen' || draftAnnotation.type === 'highlighter') {
-      setDraftAnnotation({ ...draftAnnotation, points: [...draftAnnotation.points, pt] });
+    if (interaction) {
+      setAnnotations((prev) =>
+        prev.map((ann, idx) => {
+          if (idx !== interaction.index) return ann;
+          if (interaction.mode === 'move') {
+            return translateAnnotation(
+              interaction.originAnn,
+              pt.x - interaction.originPt.x,
+              pt.y - interaction.originPt.y,
+            );
+          }
+          return resizeAnnotation(
+            interaction.originAnn,
+            interaction.handle,
+            pt,
+            interaction.originPt,
+          );
+        }),
+      );
+      return;
+    }
+
+    if (draftAnnotation) {
+      if (
+        draftAnnotation.type === 'arrow' ||
+        draftAnnotation.type === 'rect' ||
+        draftAnnotation.type === 'blur'
+      ) {
+        setDraftAnnotation({ ...draftAnnotation, end: pt });
+      } else if (draftAnnotation.type === 'pen' || draftAnnotation.type === 'highlighter') {
+        setDraftAnnotation({ ...draftAnnotation, points: [...draftAnnotation.points, pt] });
+      }
+      return;
+    }
+
+    if (phase === 'annotating') {
+      const ctx = canvasRef.current?.getContext('2d') ?? null;
+      if (selectedIndex !== null) {
+        const selectedAnn = annotations[selectedIndex];
+        if (selectedAnn) {
+          const handle = hitTestHandle(pt, selectedAnn, ctx);
+          if (handle) {
+            setHoverCursor(handle.cursor);
+            return;
+          }
+          if (
+            tool !== 'pen' &&
+            tool !== 'highlighter' &&
+            hitTestAnnotation(pt, selectedAnn, ctx)
+          ) {
+            setHoverCursor('move');
+            return;
+          }
+        }
+      }
+      if (tool === 'select') {
+        const hitIdx = findTopAnnotationAt(pt);
+        setHoverCursor(hitIdx !== null ? 'move' : 'default');
+      } else {
+        setHoverCursor(null);
+      }
     }
   };
 
@@ -450,18 +495,63 @@ export function ScreenshotOverlayApp() {
       return;
     }
 
+    if (interaction) {
+      setInteraction(null);
+      return;
+    }
+
     if (draftAnnotation) {
-      setAnnotations((prev) => [...prev, draftAnnotation]);
+      const isTinyDrag =
+        (draftAnnotation.type === 'arrow' ||
+          draftAnnotation.type === 'rect' ||
+          draftAnnotation.type === 'blur') &&
+        Math.hypot(
+          draftAnnotation.end.x - draftAnnotation.start.x,
+          draftAnnotation.end.y - draftAnnotation.start.y,
+        ) < 6;
+      if (!isTinyDrag) {
+        setAnnotations((prev) => {
+          const next = [...prev, draftAnnotation];
+          if (
+            draftAnnotation.type === 'arrow' ||
+            draftAnnotation.type === 'rect' ||
+            draftAnnotation.type === 'blur'
+          ) {
+            setSelectedIndex(next.length - 1);
+          }
+          return next;
+        });
+      }
       setDraftAnnotation(null);
     }
   };
 
   const commitTextAnnotation = () => {
-    if (textInputPos && textDraft.trim()) {
-      setAnnotations((prev) => [
-        ...prev,
-        { type: 'text', color, pos: textInputPos, text: textDraft.trim() },
-      ]);
+    const trimmed = textDraft.trim();
+    if (editingTextIndex !== null) {
+      if (trimmed) {
+        setAnnotations((prev) =>
+          prev.map((ann, idx) =>
+            idx === editingTextIndex && ann.type === 'text'
+              ? { ...ann, text: trimmed, color, fontSize: textFontSize }
+              : ann,
+          ),
+        );
+        setSelectedIndex(editingTextIndex);
+      } else {
+        setAnnotations((prev) => prev.filter((_, idx) => idx !== editingTextIndex));
+        setSelectedIndex(null);
+      }
+      setEditingTextIndex(null);
+    } else if (textInputPos && trimmed) {
+      setAnnotations((prev) => {
+        const next: Annotation[] = [
+          ...prev,
+          { type: 'text', color, pos: textInputPos, text: trimmed, fontSize: textFontSize },
+        ];
+        setSelectedIndex(next.length - 1);
+        return next;
+      });
     }
     setTextInputPos(null);
     setTextDraft('');
@@ -475,6 +565,17 @@ export function ScreenshotOverlayApp() {
     return () => window.clearTimeout(timer);
   }, [textInputPos]);
 
+  const handleSelectColor = (hex: string) => {
+    setColor(hex);
+    if (selectedIndex !== null) {
+      setAnnotations((prev) =>
+        prev.map((ann, idx) =>
+          idx === selectedIndex && ann.type !== 'blur' ? { ...ann, color: hex } : ann,
+        ),
+      );
+    }
+  };
+
   const handleSelectFullScreen = () => {
     setSelection({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
     setPhase('annotating');
@@ -484,7 +585,9 @@ export function ScreenshotOverlayApp() {
     setSelection(null);
     setAnnotations([]);
     setDraftAnnotation(null);
+    setSelectedIndex(null);
     setTextInputPos(null);
+    setEditingTextIndex(null);
     setPhase('selecting');
   };
 
@@ -494,10 +597,11 @@ export function ScreenshotOverlayApp() {
       : Math.max(12, selection.y - 54)
     : 16;
   const toolbarLeft = selection
-    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 780))
+    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 820))
     : 16;
 
   const toolButtons: { id: Tool; label: string; icon: typeof PencilSimple }[] = [
+    { id: 'select', label: 'Seç / Taşı / Boyutlandır', icon: Cursor },
     { id: 'arrow', label: 'Ok', icon: ArrowUpRight },
     { id: 'rect', label: 'Dikdörtgen', icon: Square },
     { id: 'pen', label: 'Kalem', icon: PencilSimple },
@@ -506,6 +610,11 @@ export function ScreenshotOverlayApp() {
     { id: 'blur', label: 'Sansür / Bulanıklaştır', icon: EyeSlash },
   ];
 
+  const canvasCursor =
+    phase === 'selecting'
+      ? 'crosshair'
+      : hoverCursor ?? (tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair');
+
   return (
     <div className="relative h-full w-full overflow-hidden select-none">
       <canvas
@@ -513,8 +622,9 @@ export function ScreenshotOverlayApp() {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
         className="block h-full w-full"
-        style={{ cursor: phase === 'selecting' ? 'crosshair' : tool === 'text' ? 'text' : 'crosshair' }}
+        style={{ cursor: canvasCursor }}
       />
 
       {phase === 'selecting' && !dragStart && (
@@ -583,14 +693,16 @@ export function ScreenshotOverlayApp() {
             } else if (e.key === 'Escape') {
               e.preventDefault();
               setTextInputPos(null);
+              setEditingTextIndex(null);
               setTextDraft('');
             }
           }}
           placeholder="Yaz ve Enter'a bas…"
-          className="fixed z-30 min-w-40 rounded-md border bg-black/70 px-2.5 py-1 text-base font-semibold outline-none select-text placeholder:text-white/50"
+          className="fixed z-30 min-w-40 rounded-md border bg-black/70 px-2.5 py-1 font-semibold outline-none select-text placeholder:text-white/50"
           style={{
             left: textInputPos.x,
             top: textInputPos.y,
+            fontSize: `${textFontSize}px`,
             color,
             borderColor: color,
           }}
@@ -637,7 +749,7 @@ export function ScreenshotOverlayApp() {
                 key={c.hex}
                 type="button"
                 title={c.label}
-                onClick={() => setColor(c.hex)}
+                onClick={() => handleSelectColor(c.hex)}
                 className="h-4 w-4 rounded-full transition-transform hover:scale-115"
                 style={{
                   backgroundColor: c.hex,
@@ -649,11 +761,25 @@ export function ScreenshotOverlayApp() {
 
           <div className="mx-1 h-5 w-px bg-white/15" />
 
+          {selectedIndex !== null && (
+            <button
+              type="button"
+              title="Seçili Öğeyi Sil (Delete)"
+              onClick={handleDeleteSelected}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-red-400 hover:bg-red-500/15"
+            >
+              <Trash size={15} />
+            </button>
+          )}
+
           <button
             type="button"
             title="Geri Al (Ctrl+Z)"
             disabled={annotations.length === 0}
-            onClick={() => setAnnotations((prev) => prev.slice(0, -1))}
+            onClick={() => {
+              setAnnotations((prev) => prev.slice(0, -1));
+              setSelectedIndex(null);
+            }}
             className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10 disabled:opacity-35"
           >
             <ArrowCounterClockwise size={15.5} />
