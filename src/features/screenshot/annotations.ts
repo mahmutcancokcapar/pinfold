@@ -272,10 +272,17 @@ function drawPixelatedBlurStroke(
     if (p.y > maxY) maxY = p.y;
   }
 
-  const boxX = Math.floor(minX - radius - 2);
-  const boxY = Math.floor(minY - radius - 2);
-  const boxW = Math.ceil(maxX - minX + brushWidth + 4);
-  const boxH = Math.ceil(maxY - minY + brushWidth + 4);
+  const minBoxX = Math.ceil(-offsetX);
+  const minBoxY = Math.ceil(-offsetY);
+  const maxBoxX = Math.floor(sourceImg.naturalWidth / imgScaleX - offsetX);
+  const maxBoxY = Math.floor(sourceImg.naturalHeight / imgScaleY - offsetY);
+
+  const boxX = Math.max(minBoxX, Math.floor(minX - radius - 2));
+  const boxY = Math.max(minBoxY, Math.floor(minY - radius - 2));
+  const boxRight = Math.min(maxBoxX, Math.ceil(maxX + radius + 2));
+  const boxBottom = Math.min(maxBoxY, Math.ceil(maxY + radius + 2));
+  const boxW = boxRight - boxX;
+  const boxH = boxBottom - boxY;
   if (boxW < 2 || boxH < 2) return;
 
   const blockSize = Math.max(8, Math.round(12 * ((imgScaleX + imgScaleY) / 2)));

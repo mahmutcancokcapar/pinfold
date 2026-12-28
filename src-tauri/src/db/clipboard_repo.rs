@@ -320,17 +320,44 @@ impl Database {
     }
 
     pub fn delete_clipboard_item(&self, id: &str) -> AppResult<()> {
-        self.with_conn(|conn| {
+        let orphan_file: Option<String> = self.with_conn(|conn| {
+            let file: Option<String> = conn
+                .query_row(
+                    "SELECT image_file FROM clipboard_items WHERE id = ?1",
+                    params![id],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .flatten();
             conn.execute("DELETE FROM clipboard_items WHERE id = ?1", params![id])?;
-            Ok(())
-        })
+            Ok(file)
+        })?;
+        if let Some(file_name) = orphan_file {
+            if file_name.starts_with("clip-") {
+                let _ = fs::remove_file(self.attachments_dir().join(file_name));
+            }
+        }
+        Ok(())
     }
 
     pub fn clear_unpinned_clipboard(&self) -> AppResult<usize> {
-        self.with_conn(|conn| {
+        let (removed, orphan_files) = self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT image_file FROM clipboard_items WHERE is_pinned = 0 AND image_file IS NOT NULL",
+            )?;
+            let files: Vec<String> = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .filter_map(Result::ok)
+                .collect();
             let removed = conn.execute("DELETE FROM clipboard_items WHERE is_pinned = 0", [])?;
-            Ok(removed)
-        })
+            Ok((removed, files))
+        })?;
+        for file_name in orphan_files {
+            if file_name.starts_with("clip-") {
+                let _ = fs::remove_file(self.attachments_dir().join(file_name));
+            }
+        }
+        Ok(removed)
     }
 }
 

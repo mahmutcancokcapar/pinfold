@@ -191,7 +191,7 @@ pub fn convert_item_to_note(app: &AppHandle, db: &Database, item: &ClipboardItem
             .image_file
             .as_deref()
             .ok_or_else(|| PinfoldError::NotFound("Görsel bulunamadı.".to_string()))?;
-        let src = media_url_for_attachment(file_name);
+        let (png_bytes, mime) = db.read_attachment_bytes(file_name)?;
         let note = db.create_note(CreateNoteInput {
             title: Some("Pano Görseli".to_string()),
             content_text: Some("Pano görseli".to_string()),
@@ -199,6 +199,8 @@ pub fn convert_item_to_note(app: &AppHandle, db: &Database, item: &ClipboardItem
             open_window: Some(true),
             ..Default::default()
         })?;
+        let attachment = db.save_attachment(&note.id, &mime, &png_bytes)?;
+        let src = media_url_for_attachment(&attachment.file_name);
         let doc = serde_json::json!({
             "type": "doc",
             "content": [

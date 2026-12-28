@@ -10,6 +10,20 @@ const HUB_TOGGLE_SHORTCUT: &str = "Alt+Shift+H";
 const GATHER_WINDOWS_SHORTCUT: &str = "Alt+Shift+G";
 const CLIPBOARD_SHORTCUT: &str = "Alt+Shift+V";
 
+fn check_reserved_utility_shortcut(candidate: &str) -> AppResult<()> {
+    let c = candidate.trim();
+    if c.eq_ignore_ascii_case(HUB_TOGGLE_SHORTCUT)
+        || c.eq_ignore_ascii_case(GATHER_WINDOWS_SHORTCUT)
+        || c.eq_ignore_ascii_case(CLIPBOARD_SHORTCUT)
+    {
+        return Err(PinfoldError::Shortcut(format!(
+            "{} sistem kısayolu olarak ayrılmış.",
+            c
+        )));
+    }
+    Ok(())
+}
+
 fn parse_shortcut(raw: &str) -> AppResult<Shortcut> {
     raw.trim()
         .parse()
@@ -126,6 +140,7 @@ pub fn update_quick_capture_shortcut(
             "Bu kısayol ekran görüntüsü için kullanılıyor.".to_string(),
         ));
     }
+    check_reserved_utility_shortcut(trimmed)?;
 
     unregister_all_shortcuts(app);
     if let Err(err) = register_quick_capture_only(app, trimmed) {
@@ -152,6 +167,7 @@ pub fn update_screenshot_shortcut(
             "Bu kısayol Quick Capture için kullanılıyor.".to_string(),
         ));
     }
+    check_reserved_utility_shortcut(trimmed)?;
 
     unregister_all_shortcuts(app);
     if let Err(err) = register_screenshot_only(app, trimmed) {
