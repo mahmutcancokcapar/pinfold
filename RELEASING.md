@@ -39,7 +39,7 @@ git push origin v0.3.1
    - `latest.json` manifest dosyasını oluşturup **GitHub Releases** sayfasında yayınlar.
 3. Kullanıcılardaki kurulu Pinfold uygulamaları:
    - **Açılışta (3 saniye sonra)** ve uygulama açık kaldığı sürece **24 saatte bir** `latest.json` dosyasını otomatik kontrol eder.
-   - Yeni sürüm bulunduğunda Hub'ın en üstünde **"Yeni Pinfold sürümü hazır: v0.3.1 — Güncelle"** bildirimi görünür.
+   - Yeni sürüm bulunduğunda Hub'ın en üstünde **"Yeni Pinfold sürümü hazır: v0.3.1 — Neler yeni? — Güncelle"** bildirimi görünür. **Neler yeni?** bölümünde GitHub Release açıklamasına yazdığın sürüm notları gösterilir.
    - Kullanıcı **Güncelle** butonuna bastığında önce mevcut SQLite veritabanının güvenlik yedeği alınır, paket indirilip sessizce kurulur ve uygulama otomatik yeniden başlatılır.
 
 ## Önemli Güvenlik Notları

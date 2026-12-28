@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
-import { DownloadSimple, X } from '@phosphor-icons/react';
+import { CaretDown, CaretUp, DownloadSimple, X } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 
@@ -15,6 +15,7 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -81,47 +82,75 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
     }
   };
 
+  const releaseNotes = availableUpdate.body?.trim() ?? '';
+
   return (
     <div
-      className="flex items-center justify-between gap-3 border-b px-6 py-2.5 text-xs"
+      className="flex flex-col border-b text-xs"
       style={{
         backgroundColor: 'var(--hub-accent-soft)',
         borderColor: 'var(--hub-border)',
         color: 'var(--hub-ink)',
       }}
     >
-      <div className="flex items-center gap-2">
-        <DownloadSimple size={15} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
-        <span className="font-medium">
-          {errorMessage ?? `Yeni Pinfold sürümü hazır: v${availableUpdate.version}`}
-        </span>
+      <div className="flex items-center justify-between gap-3 px-6 py-2.5">
+        <div className="flex items-center gap-2">
+          <DownloadSimple size={15} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
+          <span className="font-medium">
+            {errorMessage ?? `Yeni Pinfold sürümü hazır: v${availableUpdate.version}`}
+          </span>
+          {releaseNotes && !errorMessage && (
+            <button
+              type="button"
+              onClick={() => setNotesOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--hub-accent)' }}
+            >
+              <span>Neler yeni?</span>
+              {notesOpen ? <CaretUp size={12} /> : <CaretDown size={12} />}
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={installing}
+            onClick={() => void handleInstall()}
+            className="rounded-md px-3 py-1 font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+            style={{ backgroundColor: 'var(--hub-accent)' }}
+          >
+            {installing
+              ? progress !== null
+                ? `İndiriliyor… %${progress}`
+                : 'Yedekleniyor ve kuruluyor…'
+              : 'Güncelle'}
+          </button>
+          <button
+            type="button"
+            disabled={installing}
+            onClick={() => setAvailableUpdate(null)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+            style={{ color: 'var(--hub-ink-muted)' }}
+          >
+            <span>Sonra</span>
+            <X size={13} />
+          </button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={installing}
-          onClick={() => void handleInstall()}
-          className="rounded-md px-3 py-1 font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
-          style={{ backgroundColor: 'var(--hub-accent)' }}
+      {notesOpen && releaseNotes && (
+        <div
+          className="mx-6 mb-3 max-h-40 overflow-y-auto rounded-md border px-3.5 py-2.5 text-[12px] leading-relaxed whitespace-pre-wrap"
+          style={{
+            backgroundColor: 'var(--hub-surface)',
+            borderColor: 'var(--hub-border)',
+            color: 'var(--hub-ink-muted)',
+          }}
         >
-          {installing
-            ? progress !== null
-              ? `İndiriliyor… %${progress}`
-              : 'Yedekleniyor ve kuruluyor…'
-            : 'Güncelle'}
-        </button>
-        <button
-          type="button"
-          disabled={installing}
-          onClick={() => setAvailableUpdate(null)}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
-          style={{ color: 'var(--hub-ink-muted)' }}
-        >
-          <span>Sonra</span>
-          <X size={13} />
-        </button>
-      </div>
+          {releaseNotes}
+        </div>
+      )}
     </div>
   );
 }
