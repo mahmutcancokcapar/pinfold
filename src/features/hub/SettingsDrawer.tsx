@@ -589,132 +589,166 @@ export function SettingsDrawer({
           <section className="flex flex-col gap-2.5 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
             <div className="flex items-center justify-between">
               <label className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
-                <Lock size={12.5} />
+                <Lock size={13} />
                 <span>PIN Kilidi</span>
               </label>
-              <span className="text-[11px]" style={{ color: settings.hasPin ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }}>
+              <span
+                className="rounded-sm px-1.5 py-0.5 text-[10.5px] font-medium"
+                style={{
+                  backgroundColor: settings.hasPin ? 'var(--hub-accent-soft)' : 'var(--hub-sidebar)',
+                  color: settings.hasPin ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)',
+                }}
+              >
                 {settings.hasPin ? 'Aktif' : 'Ayarlanmadı'}
               </span>
             </div>
 
-            {pinMode === 'idle' ? (
-              <div className="flex flex-wrap gap-2">
-                {!settings.hasPin ? (
-                  <button
-                    type="button"
-                    onClick={() => setPinMode('setup')}
-                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white"
-                    style={{ backgroundColor: 'var(--hub-accent)' }}
-                  >
-                    PIN Oluştur
-                  </button>
+            <div
+              className="flex flex-col gap-3 rounded-md border p-3"
+              style={{
+                backgroundColor: 'var(--hub-sidebar)',
+                borderColor: 'var(--hub-border)',
+              }}
+            >
+              {pinMode === 'idle' ? (
+                !settings.hasPin ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[11.5px] leading-snug" style={{ color: 'var(--hub-ink-muted)' }}>
+                      Hassas notlarını tek tıkla kilitlemek için PIN belirle.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPinMode('setup')}
+                      className="shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-all hover:brightness-105"
+                      style={{ backgroundColor: 'var(--hub-accent)' }}
+                    >
+                      PIN Oluştur
+                    </button>
+                  </div>
                 ) : (
-                  <>
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setPinMode('change')}
-                      className="rounded-md border px-3 py-1.5 text-xs font-medium"
-                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+                      className="rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors hover:opacity-90"
+                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-surface)' }}
                     >
                       PIN Değiştir
                     </button>
                     <button
                       type="button"
                       onClick={() => setPinMode('recover')}
-                      className="rounded-md border px-3 py-1.5 text-xs font-medium"
-                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+                      className="rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors hover:opacity-90"
+                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-surface)' }}
                     >
-                      Kurtarma Koduyla Sıfırla
+                      Kodla Sıfırla
                     </button>
-                  </>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={(e) => void handlePinSubmit(e)} className="flex flex-col gap-2">
-                {pinMode === 'change' && (
+                  </div>
+                )
+              ) : (
+                <form onSubmit={(e) => void handlePinSubmit(e)} className="flex flex-col gap-2">
+                  {pinMode === 'change' && (
+                    <input
+                      type="password"
+                      value={currentPin}
+                      onChange={(e) => setCurrentPin(e.target.value)}
+                      placeholder="Mevcut PIN"
+                      className="rounded-md border px-2.5 py-1.5 text-xs outline-none select-text"
+                      style={{
+                        borderColor: 'var(--hub-border-strong)',
+                        backgroundColor: 'var(--hub-surface)',
+                      }}
+                    />
+                  )}
+                  {pinMode === 'recover' && (
+                    <input
+                      type="text"
+                      value={recoveryInput}
+                      onChange={(e) => setRecoveryInput(e.target.value)}
+                      placeholder="Kurtarma kodu (PF-XXXX-XXXX-XXXX)"
+                      className="rounded-md border px-2.5 py-1.5 font-mono text-xs uppercase outline-none select-text"
+                      style={{
+                        borderColor: 'var(--hub-border-strong)',
+                        backgroundColor: 'var(--hub-surface)',
+                      }}
+                    />
+                  )}
                   <input
                     type="password"
-                    value={currentPin}
-                    onChange={(e) => setCurrentPin(e.target.value)}
-                    placeholder="Mevcut PIN"
-                    className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
-                    style={{ borderColor: 'var(--hub-border-strong)' }}
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value)}
+                    placeholder="Yeni PIN (4–12 karakter)"
+                    className="rounded-md border px-2.5 py-1.5 text-xs outline-none select-text"
+                    style={{
+                      borderColor: 'var(--hub-border-strong)',
+                      backgroundColor: 'var(--hub-surface)',
+                    }}
                   />
-                )}
-                {pinMode === 'recover' && (
-                  <input
-                    type="text"
-                    value={recoveryInput}
-                    onChange={(e) => setRecoveryInput(e.target.value)}
-                    placeholder="Kurtarma kodu (PF-XXXX-XXXX-XXXX)"
-                    className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs uppercase outline-none select-text"
-                    style={{ borderColor: 'var(--hub-border-strong)' }}
-                  />
-                )}
-                <input
-                  type="password"
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value)}
-                  placeholder="Yeni PIN (4–12 karakter)"
-                  className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
-                  style={{ borderColor: 'var(--hub-border-strong)' }}
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="submit"
-                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white"
-                    style={{ backgroundColor: 'var(--hub-accent)' }}
-                  >
-                    Kaydet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPinMode('idle')}
-                    className="rounded-md px-2.5 py-1.5 text-xs"
-                    style={{ color: 'var(--hub-ink-muted)' }}
-                  >
-                    İptal
-                  </button>
-                </div>
-              </form>
-            )}
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPinMode('idle')}
+                      className="rounded-md px-2.5 py-1 text-xs"
+                      style={{ color: 'var(--hub-ink-muted)' }}
+                    >
+                      İptal
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-md px-3 py-1 text-xs font-semibold text-white"
+                      style={{ backgroundColor: 'var(--hub-accent)' }}
+                    >
+                      Kaydet
+                    </button>
+                  </div>
+                </form>
+              )}
 
-            {generatedRecovery && (
-              <div
-                className="rounded-md border p-2.5 text-xs"
-                style={{ backgroundColor: 'var(--hub-accent-soft)', borderColor: 'var(--hub-border)' }}
-              >
-                <div className="text-[11px] font-medium">Tek seferlik kurtarma kodun:</div>
-                <div className="mt-1 font-mono text-sm font-bold tracking-wider select-text">
-                  {generatedRecovery}
+              {generatedRecovery && (
+                <div
+                  className="rounded-md border p-2.5 text-xs"
+                  style={{ backgroundColor: 'var(--hub-accent-soft)', borderColor: 'var(--hub-border)' }}
+                >
+                  <div className="text-[11px] font-medium">Tek seferlik kurtarma kodun:</div>
+                  <div className="mt-1 font-mono text-sm font-bold tracking-wider select-text">
+                    {generatedRecovery}
+                  </div>
+                </div>
+              )}
+
+              {pinFeedback && (
+                <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                  {pinFeedback}
+                </p>
+              )}
+
+              <div className="border-t pt-2.5" style={{ borderColor: 'var(--hub-border)' }}>
+                <div className="mb-1.5 text-[11.5px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                  Hareketsizlikte otomatik kilitle
+                </div>
+                <div
+                  className="grid grid-cols-4 gap-1 rounded-md p-0.5"
+                  style={{ backgroundColor: 'var(--hub-surface)' }}
+                >
+                  {AUTO_LOCK_OPTIONS.map((mins) => {
+                    const active = settings.autoLockMinutes === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => void onUpdate({ autoLockMinutes: mins })}
+                        className="rounded-[4px] py-1 text-[11px] font-medium transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--hub-sidebar)' : 'transparent',
+                          color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
+                        }}
+                      >
+                        {mins} dk
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            )}
-
-            {pinFeedback && (
-              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
-                {pinFeedback}
-              </p>
-            )}
-
-            <div className="flex items-center justify-between text-xs">
-              <span style={{ color: 'var(--hub-ink-muted)' }}>Otomatik kilitleme süresi</span>
-              <select
-                value={settings.autoLockMinutes}
-                onChange={(e) => void onUpdate({ autoLockMinutes: Number(e.target.value) })}
-                className="rounded-md border px-2 py-1 text-xs outline-none"
-                style={{
-                  borderColor: 'var(--hub-border-strong)',
-                  backgroundColor: 'var(--hub-sidebar)',
-                  color: 'var(--hub-ink)',
-                }}
-              >
-                {AUTO_LOCK_OPTIONS.map((mins) => (
-                  <option key={mins} value={mins}>
-                    {mins} dakika
-                  </option>
-                ))}
-              </select>
             </div>
           </section>
 

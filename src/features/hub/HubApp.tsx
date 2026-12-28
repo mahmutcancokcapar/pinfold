@@ -441,7 +441,7 @@ export function HubApp() {
             style={{ borderColor: 'var(--hub-border)' }}
           >
             <div
-              className="flex max-w-md flex-1 items-center gap-2 rounded-md border px-3 py-2 transition-colors focus-within:border-[var(--hub-accent)]"
+              className="flex h-9 max-w-md flex-1 items-center gap-2 rounded-md border px-3 transition-colors focus-within:border-[var(--hub-accent)]"
               style={{
                 backgroundColor: 'var(--hub-surface)',
                 borderColor: 'var(--hub-border)',
@@ -474,7 +474,7 @@ export function HubApp() {
                 <button
                   type="button"
                   onClick={() => void pinfoldApi.emptyTrash()}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                  className="flex h-9 items-center rounded-md px-3 text-xs font-medium transition-colors hover:brightness-105"
                   style={{
                     backgroundColor: 'var(--hub-danger-soft)',
                     color: 'var(--hub-danger)',
@@ -485,7 +485,7 @@ export function HubApp() {
               )}
 
               <div
-                className="flex items-center rounded-md border p-0.5"
+                className="flex h-9 items-center rounded-md border p-0.5"
                 style={{
                   backgroundColor: 'var(--hub-surface)',
                   borderColor: 'var(--hub-border)',
@@ -495,7 +495,7 @@ export function HubApp() {
                   type="button"
                   title="Kart Görünümü"
                   onClick={() => handleSetLayout('grid')}
-                  className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+                  className="flex h-full w-8 items-center justify-center rounded-[4px] transition-colors"
                   style={{
                     backgroundColor: settings.hubLayout === 'grid' ? 'var(--hub-sidebar)' : 'transparent',
                     color: settings.hubLayout === 'grid' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
@@ -507,7 +507,7 @@ export function HubApp() {
                   type="button"
                   title="Liste Görünümü"
                   onClick={() => handleSetLayout('list')}
-                  className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+                  className="flex h-full w-8 items-center justify-center rounded-[4px] transition-colors"
                   style={{
                     backgroundColor: settings.hubLayout === 'list' ? 'var(--hub-sidebar)' : 'transparent',
                     color: settings.hubLayout === 'list' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
