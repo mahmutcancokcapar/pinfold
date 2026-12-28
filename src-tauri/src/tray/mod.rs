@@ -42,23 +42,29 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
                 let _ = windows::focus_hub_window(app);
             }
             MENU_QUICK_CAPTURE => {
-                if app.state::<SessionManager>().current_account().is_some() {
-                    let _ = windows::open_quick_capture_window(app);
-                } else {
-                    let _ = windows::focus_hub_window(app);
-                }
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if handle.state::<SessionManager>().current_account().is_some() {
+                        let _ = windows::open_quick_capture_window(&handle);
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
+                    }
+                });
             }
             MENU_NEW_NOTE => {
-                if let Ok(db) = app.state::<SessionManager>().active_db() {
-                    if let Ok(note) = db.create_note(CreateNoteInput {
-                        open_window: Some(true),
-                        ..Default::default()
-                    }) {
-                        let _ = windows::open_or_focus_note_window(app, &db, &note);
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Ok(db) = handle.state::<SessionManager>().active_db() {
+                        if let Ok(note) = db.create_note(CreateNoteInput {
+                            open_window: Some(true),
+                            ..Default::default()
+                        }) {
+                            let _ = windows::open_or_focus_note_window(&handle, &db, &note);
+                        }
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
                     }
-                } else {
-                    let _ = windows::focus_hub_window(app);
-                }
+                });
             }
             MENU_GATHER => {
                 if let Ok(db) = app.state::<SessionManager>().active_db() {

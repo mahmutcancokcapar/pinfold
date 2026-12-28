@@ -43,7 +43,7 @@ pub fn get_current_account(sessions: State<'_, SessionManager>) -> Option<Accoun
 }
 
 #[tauri::command]
-pub fn register_account(
+pub async fn register_account(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     username: String,
@@ -59,7 +59,7 @@ pub fn register_account(
 }
 
 #[tauri::command]
-pub fn login_account(
+pub async fn login_account(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     username: String,
@@ -99,7 +99,7 @@ pub fn change_account_password(
 }
 
 #[tauri::command]
-pub fn reset_account_password(
+pub async fn reset_account_password(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     username: String,
@@ -145,7 +145,7 @@ pub fn get_note(sessions: State<'_, SessionManager>, id: String) -> AppResult<No
 }
 
 #[tauri::command]
-pub fn create_note(
+pub async fn create_note(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     input: CreateNoteInput,
@@ -242,7 +242,7 @@ pub fn empty_trash(app: AppHandle, sessions: State<'_, SessionManager>) -> AppRe
 }
 
 #[tauri::command]
-pub fn open_note_window(
+pub async fn open_note_window(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     id: String,
@@ -441,7 +441,7 @@ pub fn gather_note_windows(app: AppHandle, sessions: State<'_, SessionManager>) 
 }
 
 #[tauri::command]
-pub fn open_quick_capture(app: AppHandle) -> AppResult<()> {
+pub async fn open_quick_capture(app: AppHandle) -> AppResult<()> {
     windows::open_quick_capture_window(&app)
 }
 
@@ -495,7 +495,7 @@ pub fn set_screenshot_shortcut(
 }
 
 #[tauri::command]
-pub fn capture_screenshot_note(
+pub async fn capture_screenshot_note(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
 ) -> AppResult<()> {
@@ -511,7 +511,7 @@ pub fn get_pending_screenshot(
 }
 
 #[tauri::command]
-pub fn commit_screenshot_note(
+pub async fn commit_screenshot_note(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     png_bytes: Vec<u8>,
@@ -624,7 +624,7 @@ pub fn export_backup(sessions: State<'_, SessionManager>, dest_path: String) -> 
 }
 
 #[tauri::command]
-pub fn import_backup(
+pub async fn import_backup(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     zip_path: String,

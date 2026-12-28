@@ -20,11 +20,14 @@ fn register_quick_capture_only(app: &AppHandle, shortcut_str: &str) -> AppResult
     app.global_shortcut()
         .on_shortcut(shortcut, |app_handle, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
-                if app_handle.state::<SessionManager>().current_account().is_some() {
-                    let _ = windows::toggle_quick_capture_window(app_handle);
-                } else {
-                    let _ = windows::focus_hub_window(app_handle);
-                }
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    if handle.state::<SessionManager>().current_account().is_some() {
+                        let _ = windows::toggle_quick_capture_window(&handle);
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
+                    }
+                });
             }
         })
         .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
