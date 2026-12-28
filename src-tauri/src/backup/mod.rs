@@ -3,13 +3,14 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use rusqlite::Connection;
+use serde_json::Value;
 use uuid::Uuid;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
-use crate::domain::models::{BackupImportResult, ExportFormat, Note};
+use crate::domain::models::{BackupImportResult, EditorMode, ExportFormat, Note};
 
 pub fn export_backup_zip(db: &Database, dest_path: &Path) -> AppResult<()> {
     let temp_db = std::env::temp_dir().join(format!("pinfold-export-{}.db", Uuid::new_v4()));
@@ -123,6 +124,173 @@ pub fn import_backup_zip(db: &Database, zip_path: &Path) -> AppResult<BackupImpo
     })
 }
 
+fn render_inline_marks(node: &Value) -> String {
+    let mut text = node
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+
+    if let Some(marks) = node.get("marks").and_then(Value::as_array) {
+        for mark in marks {
+            match mark.get("type").and_then(Value::as_str).unwrap_or_default() {
+                "bold" => text = format!("**{}**", text),
+                "italic" => text = format!("*{}*", text),
+                "strike" => text = format!("~~{}~~", text),
+                "code" => text = format!("`{}`", text),
+                "highlight" => text = format!("=={}==", text),
+                "link" => {
+                    if let Some(href) = mark
+                        .get("attrs")
+                        .and_then(|a| a.get("href"))
+                        .and_then(Value::as_str)
+                    {
+                        text = format!("[{}]({})", text, href);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    text
+}
+
+fn render_inline_children(node: &Value) -> String {
+    let Some(children) = node.get("content").and_then(Value::as_array) else {
+        return String::new();
+    };
+    let mut out = String::new();
+    for child in children {
+        match child.get("type").and_then(Value::as_str).unwrap_or_default() {
+            "text" => out.push_str(&render_inline_marks(child)),
+            "hardBreak" => out.push_str("  \n"),
+            _ => out.push_str(&render_inline_children(child)),
+        }
+    }
+    out
+}
+
+fn render_blocks_to_markdown(node: &Value, indent: usize) -> String {
+    let Some(children) = node.get("content").and_then(Value::as_array) else {
+        return String::new();
+    };
+    let pad = "  ".repeat(indent);
+    let mut blocks: Vec<String> = Vec::new();
+
+    for child in children {
+        let kind = child.get("type").and_then(Value::as_str).unwrap_or_default();
+        match kind {
+            "heading" => {
+                let level = child
+                    .get("attrs")
+                    .and_then(|a| a.get("level"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1)
+                    .clamp(1, 6) as usize;
+                blocks.push(format!("{}{} {}", pad, "#".repeat(level), render_inline_children(child)));
+            }
+            "paragraph" => {
+                blocks.push(format!("{}{}", pad, render_inline_children(child)));
+            }
+            "bulletList" => {
+                if let Some(items) = child.get("content").and_then(Value::as_array) {
+                    let lines: Vec<String> = items
+                        .iter()
+                        .map(|item| format!("{}- {}", pad, render_blocks_to_markdown(item, indent + 1).trim_start()))
+                        .collect();
+                    blocks.push(lines.join("\n"));
+                }
+            }
+            "orderedList" => {
+                if let Some(items) = child.get("content").and_then(Value::as_array) {
+                    let lines: Vec<String> = items
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, item)| {
+                            format!(
+                                "{}{}. {}",
+                                pad,
+                                idx + 1,
+                                render_blocks_to_markdown(item, indent + 1).trim_start()
+                            )
+                        })
+                        .collect();
+                    blocks.push(lines.join("\n"));
+                }
+            }
+            "taskList" => {
+                if let Some(items) = child.get("content").and_then(Value::as_array) {
+                    let lines: Vec<String> = items
+                        .iter()
+                        .map(|item| {
+                            let checked = item
+                                .get("attrs")
+                                .and_then(|a| a.get("checked"))
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false);
+                            let marker = if checked { "x" } else { " " };
+                            format!(
+                                "{}- [{}] {}",
+                                pad,
+                                marker,
+                                render_blocks_to_markdown(item, indent + 1).trim_start()
+                            )
+                        })
+                        .collect();
+                    blocks.push(lines.join("\n"));
+                }
+            }
+            "blockquote" => {
+                let inner = render_blocks_to_markdown(child, 0);
+                let quoted = inner
+                    .lines()
+                    .map(|l| format!("{}> {}", pad, l))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                blocks.push(quoted);
+            }
+            "codeBlock" => {
+                let code = render_inline_children(child);
+                blocks.push(format!("{}```\n{}\n{}```", pad, code, pad));
+            }
+            "image" => {
+                if let Some(src) = child
+                    .get("attrs")
+                    .and_then(|a| a.get("src"))
+                    .and_then(Value::as_str)
+                {
+                    let alt = child
+                        .get("attrs")
+                        .and_then(|a| a.get("alt"))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    blocks.push(format!("{}![{}]({})", pad, alt, src));
+                }
+            }
+            _ => {
+                let nested = render_blocks_to_markdown(child, indent);
+                if !nested.is_empty() {
+                    blocks.push(nested);
+                }
+            }
+        }
+    }
+
+    blocks.join("\n\n")
+}
+
+fn note_body_as_markdown(note: &Note) -> String {
+    if note.editor_mode == EditorMode::Rich && !note.content_json.trim().is_empty() {
+        if let Ok(doc) = serde_json::from_str::<Value>(&note.content_json) {
+            let rendered = render_blocks_to_markdown(&doc, 0);
+            if !rendered.trim().is_empty() {
+                return rendered;
+            }
+        }
+    }
+    note.content_text.clone()
+}
+
 fn escape_html(raw: &str) -> String {
     raw.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -149,7 +317,7 @@ pub fn export_note_to_file(note: &Note, format: ExportFormat, dest_path: &Path) 
                     .join(" ");
                 out.push_str(&format!("{}\n\n", tag_line));
             }
-            out.push_str(&note.content_text);
+            out.push_str(&note_body_as_markdown(note));
             out.push('\n');
             out
         }
@@ -208,5 +376,42 @@ mod tests {
 
         let restored = db_dst.get_note(&note.id).expect("get restored note");
         assert_eq!(restored.title, "Yedeklenen Not");
+    }
+
+    #[test]
+    fn exports_tiptap_json_to_clean_markdown() {
+        let dir = tempdir().expect("dir");
+        let db = Database::open(dir.path()).expect("db");
+        let json = r#"{
+            "type": "doc",
+            "content": [
+                {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Yapılacaklar"}]},
+                {"type": "paragraph", "content": [
+                    {"type": "text", "text": "Önemli ", "marks": [{"type": "bold"}]},
+                    {"type": "text", "text": "not", "marks": [{"type": "italic"}]}
+                ]},
+                {"type": "taskList", "content": [
+                    {"type": "taskItem", "attrs": {"checked": true}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Bitti"}]}]},
+                    {"type": "taskItem", "attrs": {"checked": false}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Bekliyor"}]}]}
+                ]}
+            ]
+        }"#;
+
+        let note = db
+            .create_note(CreateNoteInput {
+                title: Some("Sprint".to_string()),
+                content_json: Some(json.to_string()),
+                content_text: Some("Yapılacaklar".to_string()),
+                ..Default::default()
+            })
+            .expect("create");
+
+        let md_path = dir.path().join("sprint.md");
+        export_note_to_file(&note, ExportFormat::Md, &md_path).expect("export md");
+        let output = fs::read_to_string(&md_path).expect("read md");
+        assert!(output.contains("## Yapılacaklar"));
+        assert!(output.contains("**Önemli ***not*"));
+        assert!(output.contains("- [x] Bitti"));
+        assert!(output.contains("- [ ] Bekliyor"));
     }
 }

@@ -8,7 +8,7 @@ mod updater;
 mod windows;
 
 use tauri::Manager;
-use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::db::Database;
 
@@ -46,6 +46,12 @@ pub fn run() {
                     app.handle(),
                     &settings.quick_capture_shortcut,
                 );
+                if settings.launch_on_startup && !cfg!(debug_assertions) {
+                    let autolaunch = app.autolaunch();
+                    if matches!(autolaunch.is_enabled(), Ok(false)) {
+                        let _ = autolaunch.enable();
+                    }
+                }
             }
 
             windows::restore_open_notes(app.handle(), &db_state);
