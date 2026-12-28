@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle,
   ClockCounterClockwise,
+  DotsThree,
   DropHalfBottom,
   FileCode,
   Lock,
@@ -33,7 +34,7 @@ import type { EditorMode, Note, NoteColor, NoteReminder } from '@/shared/types/n
 import { playReminderChime } from '@/shared/utils/sound';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
-type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder';
+type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder' | 'menu';
 
 function getNoteIdFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -432,14 +433,14 @@ export function NoteWindowApp() {
       <header
         data-tauri-drag-region
         onDoubleClick={() => void handleToggleCollapsed()}
-        className="flex h-10 shrink-0 items-center justify-between px-2 transition-opacity duration-200"
+        className="flex h-10 shrink-0 items-center justify-between gap-2 px-2 transition-opacity duration-200"
         style={{
           backgroundColor: 'var(--note-header)',
           borderBottom: isCollapsed ? 'none' : '1px solid var(--note-border)',
           opacity: windowFocused ? 1 : 0.78,
         }}
       >
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           {!isCollapsed && (
             <>
               <button
@@ -458,50 +459,28 @@ export function NoteWindowApp() {
                 className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                 style={{ color: 'var(--note-muted)' }}
               >
-                <Palette size={14} />
+                <Palette size={15} />
               </button>
-              <button
-                type="button"
-                title={`Opaklık (%${Math.round(note.window.opacity * 100)})`}
-                onClick={() => togglePopover('opacity')}
-                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                style={{
-                  color: note.window.opacity < 0.99 ? 'var(--note-accent)' : 'var(--note-muted)',
-                }}
-              >
-                <DropHalfBottom size={15} weight={note.window.opacity < 0.99 ? 'duotone' : 'regular'} />
-              </button>
-              <button
-                type="button"
-                title="Hatırlatıcı"
-                onClick={() => togglePopover('reminder')}
-                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                style={{
-                  color: activeReminder ? 'var(--note-accent)' : 'var(--note-muted)',
-                }}
-              >
-                {isReminderFiring ? <BellRinging size={15} weight="duotone" /> : <Bell size={15} weight={activeReminder ? 'fill' : 'regular'} />}
-              </button>
-              {!isContentHidden && (
+              {activeReminder && (
                 <button
                   type="button"
-                  title="Sürüm Geçmişi"
-                  onClick={() => {
-                    void flushSave();
-                    setActivePopover('none');
-                    setShowHistory(true);
-                  }}
+                  title="Hatırlatıcı (Ctrl+Shift+R)"
+                  onClick={() => togglePopover('reminder')}
                   className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{ color: 'var(--note-muted)' }}
+                  style={{ color: 'var(--note-accent)' }}
                 >
-                  <ClockCounterClockwise size={15} />
+                  {isReminderFiring ? (
+                    <BellRinging size={15} weight="duotone" />
+                  ) : (
+                    <Bell size={15} weight="fill" />
+                  )}
                 </button>
               )}
             </>
           )}
         </div>
 
-        <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1">
+        <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1">
           {isCollapsed ? (
             <>
               <span
@@ -524,7 +503,7 @@ export function NoteWindowApp() {
           ) : (
             <span
               data-tauri-drag-region
-              className="text-[11px] font-medium tracking-wide opacity-65"
+              className="truncate text-[11px] font-medium opacity-60"
               style={{ color: 'var(--note-muted)' }}
             >
               {saveStatus === 'saving' ? 'Kaydediliyor…' : saveStatus === 'saved' ? 'Kaydedildi' : ''}
@@ -532,44 +511,10 @@ export function NoteWindowApp() {
           )}
         </div>
 
-        <div className="flex items-center gap-0.5">
-          {!isCollapsed && !isContentHidden && (
-            <button
-              type="button"
-              title={editorMode === 'rich' ? 'Düz Metin Moduna Geç' : 'Zengin Metin Moduna Geç'}
-              onClick={() => void handleToggleMode()}
-              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: 'var(--note-muted)' }}
-            >
-              {editorMode === 'rich' ? <TextT size={14} /> : <FileCode size={14} />}
-            </button>
-          )}
-
-          {!isCollapsed && !isContentHidden && (
-            <button
-              type="button"
-              title={note.isLocked ? 'Not Kilidini Kaldır' : 'Notu PIN ile Kilitle'}
-              onClick={() => void handleToggleLock()}
-              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: note.isLocked ? 'var(--note-accent)' : 'var(--note-muted)' }}
-            >
-              {note.isLocked ? <Lock size={14.5} weight="fill" /> : <LockOpen size={14.5} />}
-            </button>
-          )}
-
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
-            title={isCollapsed ? 'Notu Genişlet' : 'Başlığa Katla'}
-            onClick={() => void handleToggleCollapsed()}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            {isCollapsed ? <CaretDown size={15} /> : <CaretUp size={15} />}
-          </button>
-
-          <button
-            type="button"
-            title={isAlwaysOnTop ? 'Üstte Sabitlemeyi Kaldır' : 'Her Zaman Üstte Tut'}
+            title={isAlwaysOnTop ? 'Üstte Sabitlemeyi Kaldır (Ctrl+Shift+P)' : 'Her Zaman Üstte Tut (Ctrl+Shift+P)'}
             onClick={() => void handleToggleAlwaysOnTop()}
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
             style={{
@@ -580,21 +525,34 @@ export function NoteWindowApp() {
             <PushPin size={14.5} weight={isAlwaysOnTop ? 'fill' : 'regular'} />
           </button>
 
+          <button
+            type="button"
+            title={isCollapsed ? 'Notu Genişlet (Ctrl+M)' : 'Başlığa Katla (Ctrl+M)'}
+            onClick={() => void handleToggleCollapsed()}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            style={{ color: 'var(--note-muted)' }}
+          >
+            {isCollapsed ? <CaretDown size={15} /> : <CaretUp size={15} />}
+          </button>
+
           {!isCollapsed && (
             <button
               type="button"
-              title="Hub'a Dön"
-              onClick={() => void pinfoldApi.focusHub()}
+              title="Diğer Seçenekler"
+              onClick={() => togglePopover('menu')}
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: 'var(--note-muted)' }}
+              style={{
+                color: activePopover === 'menu' ? 'var(--note-accent)' : 'var(--note-muted)',
+                backgroundColor: activePopover === 'menu' ? 'rgba(128, 120, 108, 0.16)' : 'transparent',
+              }}
             >
-              <SquaresFour size={15} />
+              <DotsThree size={18} weight="bold" />
             </button>
           )}
 
           <button
             type="button"
-            title="Pencereyi Gizle (Not Silinmez)"
+            title="Pencereyi Gizle (Ctrl+W)"
             onClick={() => void handleCloseWindow()}
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
             style={{ color: 'var(--note-muted)' }}
@@ -612,8 +570,106 @@ export function NoteWindowApp() {
             </div>
           )}
 
+          {activePopover === 'menu' && (
+            <div
+              className="absolute top-11 right-2 z-30 flex w-52 flex-col gap-0.5 rounded-md border p-1.5 text-xs"
+              style={{
+                backgroundColor: 'var(--hub-surface)',
+                borderColor: 'var(--hub-border)',
+                color: 'var(--hub-ink)',
+                boxShadow: 'var(--shadow-popover)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setActivePopover('opacity')}
+                className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <DropHalfBottom size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                  <span>Opaklık</span>
+                </span>
+                <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                  %{Math.round(note.window.opacity * 100)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActivePopover('reminder')}
+                className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <Bell size={14.5} style={{ color: activeReminder ? 'var(--hub-accent)' : 'var(--hub-ink-muted)' }} />
+                <span>{activeReminder ? 'Hatırlatıcıyı Düzenle' : 'Hatırlatıcı Ekle'}</span>
+              </button>
+
+              {!isContentHidden && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void flushSave();
+                      setActivePopover('none');
+                      setShowHistory(true);
+                    }}
+                    className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    <ClockCounterClockwise size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                    <span>Sürüm Geçmişi</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePopover('none');
+                      void handleToggleMode();
+                    }}
+                    className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    {editorMode === 'rich' ? (
+                      <FileCode size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                    ) : (
+                      <TextT size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                    )}
+                    <span>{editorMode === 'rich' ? 'Düz Metin Modu' : 'Zengin Metin Modu'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePopover('none');
+                      void handleToggleLock();
+                    }}
+                    className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    {note.isLocked ? (
+                      <Lock size={14.5} weight="fill" style={{ color: 'var(--hub-accent)' }} />
+                    ) : (
+                      <LockOpen size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                    )}
+                    <span>{note.isLocked ? 'Not Kilidini Kaldır' : 'Notu PIN ile Kilitle'}</span>
+                  </button>
+                </>
+              )}
+
+              <div className="my-1 h-px" style={{ backgroundColor: 'var(--hub-border)' }} />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePopover('none');
+                  void pinfoldApi.focusHub();
+                }}
+                className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <SquaresFour size={14.5} style={{ color: 'var(--hub-ink-muted)' }} />
+                <span>Hub&apos;a Dön</span>
+              </button>
+            </div>
+          )}
+
           {activePopover === 'opacity' && (
-            <div className="absolute top-11 left-10 z-30">
+            <div className="absolute top-11 right-2 z-30">
               <OpacityPopover
                 value={note.window.opacity}
                 onChange={(op) => void handleOpacityChange(op)}
@@ -622,7 +678,7 @@ export function NoteWindowApp() {
           )}
 
           {activePopover === 'reminder' && (
-            <div className="absolute top-11 left-12 z-30">
+            <div className="absolute top-11 right-2 z-30">
               <ReminderPopover
                 activeReminder={activeReminder}
                 defaultSound={settings.reminderSoundEnabled}
