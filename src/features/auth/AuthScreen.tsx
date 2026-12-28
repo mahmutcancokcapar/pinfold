@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Check, Copy, KeyRound, Minus, ShieldCheck, Square, UserPlus, X } from 'lucide-react';
 
+import pinfoldLogo from '@/assets/pinfold-logo.png';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import type { Account } from '@/shared/types/note';
 
@@ -91,15 +92,12 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         }}
       >
         <div data-tauri-drag-region className="flex items-center gap-2.5 pl-1">
-          <div
-            className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold shadow-xs"
-            style={{
-              background: 'linear-gradient(135deg, #fae8a5 0%, #ecc25e 100%)',
-              color: '#4a3a18',
-            }}
-          >
-            P
-          </div>
+          <img
+            src={pinfoldLogo}
+            alt="Pinfold"
+            draggable={false}
+            className="h-6 w-6 object-contain"
+          />
           <span data-tauri-drag-region className="text-[13.5px] font-semibold tracking-tight">
             Pinfold
           </span>
@@ -201,15 +199,12 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             }}
           >
             <div className="mb-5 text-center">
-              <div
-                className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl text-base font-bold shadow-xs"
-                style={{
-                  background: 'linear-gradient(135deg, #fae8a5 0%, #ecc25e 100%)',
-                  color: '#4a3a18',
-                }}
-              >
-                P
-              </div>
+              <img
+                src={pinfoldLogo}
+                alt="Pinfold"
+                draggable={false}
+                className="mx-auto mb-3 h-14 w-14 object-contain drop-shadow-xs"
+              />
               <h1 className="text-lg font-semibold tracking-tight">Pinfold Yerel Kasa</h1>
               <p className="mt-1 text-xs" style={{ color: 'var(--hub-ink-muted)' }}>
                 Her hesap bu cihazda ayrı ve şifreli olarak saklanır.

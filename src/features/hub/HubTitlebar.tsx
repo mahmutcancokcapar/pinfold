@@ -1,6 +1,8 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { BellRing, Camera, Keyboard, Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
 
+import pinfoldLogo from '@/assets/pinfold-logo.png';
+
 interface HubTitlebarProps {
   missedCount: number;
   onOpenMissedReminders: () => void;
@@ -32,15 +34,12 @@ export function HubTitlebar({
       }}
     >
       <div data-tauri-drag-region className="flex items-center gap-2.5 pl-1">
-        <div
-          className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold shadow-xs"
-          style={{
-            background: 'linear-gradient(135deg, #fae8a5 0%, #ecc25e 100%)',
-            color: '#4a3a18',
-          }}
-        >
-          P
-        </div>
+        <img
+          src={pinfoldLogo}
+          alt="Pinfold"
+          draggable={false}
+          className="h-6 w-6 object-contain"
+        />
         <span
           data-tauri-drag-region
           className="text-[13.5px] font-semibold tracking-tight"
