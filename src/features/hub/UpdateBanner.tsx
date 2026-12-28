@@ -14,6 +14,7 @@ const DAILY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export function UpdateBanner({ enabled }: UpdateBannerProps) {
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [installing, setInstalling] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,14 +53,31 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
 
   const handleInstall = async () => {
     setInstalling(true);
+    setProgress(null);
     setErrorMessage(null);
     try {
       await pinfoldApi.prepareForUpdate();
-      await availableUpdate.downloadAndInstall();
+      let downloaded = 0;
+      let total = 0;
+      await availableUpdate.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? 0;
+          downloaded = 0;
+          setProgress(0);
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength;
+          if (total > 0) {
+            setProgress(Math.min(100, Math.round((downloaded / total) * 100)));
+          }
+        } else if (event.event === 'Finished') {
+          setProgress(100);
+        }
+      });
       await relaunch();
     } catch {
       setErrorMessage('Güncelleme kurulamadı. Verilerin korundu, daha sonra tekrar deneyebilirsin.');
       setInstalling(false);
+      setProgress(null);
     }
   };
 
@@ -87,7 +105,11 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
           className="rounded-md px-3 py-1 font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
           style={{ backgroundColor: 'var(--hub-accent)' }}
         >
-          {installing ? 'Yedekleniyor ve kuruluyor…' : 'Güncelle'}
+          {installing
+            ? progress !== null
+              ? `İndiriliyor… %${progress}`
+              : 'Yedekleniyor ve kuruluyor…'
+            : 'Güncelle'}
         </button>
         <button
           type="button"

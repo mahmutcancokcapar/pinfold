@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
@@ -245,17 +246,33 @@ export function SettingsDrawer({
     setChecking(true);
     setUpdateMessage(null);
     try {
+      const currentVersion = await getVersion().catch(() => '0.3.0');
       const update = await check();
       if (!update) {
-        setUpdateMessage('Pinfold güncel (v0.3.0).');
+        setUpdateMessage(`Pinfold güncel (v${currentVersion}).`);
         return;
       }
       setUpdateMessage(`Yeni sürüm bulundu: v${update.version}. Yedek alınıp indiriliyor…`);
       await pinfoldApi.prepareForUpdate();
-      await update.downloadAndInstall();
+      let downloaded = 0;
+      let total = 0;
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? 0;
+          downloaded = 0;
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength;
+          if (total > 0) {
+            const pct = Math.min(100, Math.round((downloaded / total) * 100));
+            setUpdateMessage(`v${update.version} indiriliyor… %${pct}`);
+          }
+        } else if (event.event === 'Finished') {
+          setUpdateMessage(`v${update.version} kuruluyor, uygulama yeniden başlatılacak…`);
+        }
+      });
       await relaunch();
     } catch {
-      setUpdateMessage('Güncelleme sunucusu henüz yapılandırılmadı veya erişilemiyor.');
+      setUpdateMessage('Güncelleme kontrolü yapılamadı. İnternet bağlantını veya GitHub sürümünü kontrol et.');
     } finally {
       setChecking(false);
     }
