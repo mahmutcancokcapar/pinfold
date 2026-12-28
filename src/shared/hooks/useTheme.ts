@@ -10,6 +10,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   restoreOpenNotes: true,
   autoCheckUpdates: true,
   hubLayout: 'grid',
+  quickCaptureShortcut: 'Alt+Shift+N',
+  launchOnStartup: true,
+  minimizeToTray: true,
 };
 
 export function useAppSettings() {

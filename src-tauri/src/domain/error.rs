@@ -9,8 +9,14 @@ pub enum PinfoldError {
     Io(#[from] std::io::Error),
     #[error("Not bulunamadı: {0}")]
     NotFound(String),
+    #[error("Geçersiz girdi: {0}")]
+    Validation(String),
     #[error("Pencere hatası: {0}")]
     Window(String),
+    #[error("Kısayol kaydedilemedi: {0}")]
+    Shortcut(String),
+    #[error("Yedekleme hatası: {0}")]
+    Backup(String),
     #[error("İç durum kilidi alınamadı")]
     LockPoisoned,
 }

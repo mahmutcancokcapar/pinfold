@@ -4,6 +4,8 @@ pub const VALID_COLORS: &[&str] = &[
     "paper", "butter", "sage", "sky", "blush", "lavender", "sand",
 ];
 
+pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Alt+Shift+N";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EditorMode {
@@ -35,6 +37,14 @@ pub enum NoteView {
     Trash,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    Md,
+    Txt,
+    Html,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteWindowState {
@@ -62,10 +72,53 @@ pub struct Note {
     pub is_pinned: bool,
     pub is_archived: bool,
     pub is_locked: bool,
+    pub tasks_completed: i32,
+    pub tasks_total: i32,
+    pub tags: Vec<String>,
     pub deleted_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub window: NoteWindowState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteRevision {
+    pub id: String,
+    pub note_id: String,
+    pub title: String,
+    pub content_json: String,
+    pub content_text: String,
+    pub editor_mode: EditorMode,
+    pub reason: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteAttachment {
+    pub id: String,
+    pub note_id: String,
+    pub sha256: String,
+    pub mime_type: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub size_bytes: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagSummary {
+    pub name: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupImportResult {
+    pub safety_backup_path: String,
+    pub restored_attachments: usize,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -89,6 +142,8 @@ pub struct UpdateNoteInput {
     pub editor_mode: Option<EditorMode>,
     pub color: Option<String>,
     pub is_pinned: Option<bool>,
+    pub tasks_completed: Option<i32>,
+    pub tasks_total: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -112,6 +167,7 @@ pub struct ListNotesFilter {
     pub view: NoteView,
     pub query: Option<String>,
     pub color: Option<String>,
+    pub tag: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,6 +178,9 @@ pub struct AppSettings {
     pub restore_open_notes: bool,
     pub auto_check_updates: bool,
     pub hub_layout: String,
+    pub quick_capture_shortcut: String,
+    pub launch_on_startup: bool,
+    pub minimize_to_tray: bool,
 }
 
 impl Default for AppSettings {
@@ -132,6 +191,9 @@ impl Default for AppSettings {
             restore_open_notes: true,
             auto_check_updates: true,
             hub_layout: "grid".to_string(),
+            quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
+            launch_on_startup: true,
+            minimize_to_tray: true,
         }
     }
 }
@@ -144,6 +206,9 @@ pub struct UpdateSettingsInput {
     pub restore_open_notes: Option<bool>,
     pub auto_check_updates: Option<bool>,
     pub hub_layout: Option<String>,
+    pub quick_capture_shortcut: Option<String>,
+    pub launch_on_startup: Option<bool>,
+    pub minimize_to_tray: Option<bool>,
 }
 
 pub fn sanitize_color(color: &str) -> String {

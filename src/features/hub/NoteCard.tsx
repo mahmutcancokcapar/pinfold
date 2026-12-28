@@ -1,7 +1,10 @@
 import {
   Archive,
   ArchiveRestore,
+  CheckCircle2,
+  Download,
   ExternalLink,
+  Hash,
   Pin,
   RotateCcw,
   Trash2,
@@ -15,6 +18,7 @@ interface NoteCardProps {
   view: NoteView;
   onOpen: (id: string) => void;
   onTogglePin: (note: Note) => void;
+  onExport: (note: Note) => void;
   onArchive: (id: string) => void;
   onUnarchive: (id: string) => void;
   onTrash: (id: string) => void;
@@ -42,6 +46,7 @@ export function NoteCard({
   view,
   onOpen,
   onTogglePin,
+  onExport,
   onArchive,
   onUnarchive,
   onTrash,
@@ -52,6 +57,23 @@ export function NoteCard({
   const bodyPreview = note.contentText.trim() || 'İçerik yok';
   const isTrash = view === 'trash';
   const isArchived = view === 'archived';
+  const allTasksDone = note.tasksTotal > 0 && note.tasksCompleted === note.tasksTotal;
+
+  const taskBadge =
+    note.tasksTotal > 0 ? (
+      <span
+        className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold"
+        style={{
+          backgroundColor: allTasksDone ? 'rgba(54, 111, 69, 0.16)' : 'rgba(128, 120, 108, 0.14)',
+          color: allTasksDone ? '#366f45' : 'var(--note-muted)',
+        }}
+      >
+        <CheckCircle2 size={10.5} />
+        <span>
+          {note.tasksCompleted}/{note.tasksTotal}
+        </span>
+      </span>
+    ) : null;
 
   const actions = (
     <div
@@ -68,6 +90,15 @@ export function NoteCard({
             style={{ color: 'var(--note-muted)' }}
           >
             <ExternalLink size={13.5} />
+          </button>
+          <button
+            type="button"
+            title="Dışa Aktar (.md / .txt / .html)"
+            onClick={() => onExport(note)}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
+            style={{ color: 'var(--note-muted)' }}
+          >
+            <Download size={13.5} />
           </button>
           <button
             type="button"
@@ -155,6 +186,7 @@ export function NoteCard({
           <div className="flex items-center gap-2">
             {note.isPinned && <Pin size={12} className="shrink-0 rotate-45" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14px] font-semibold tracking-tight">{titleText}</h3>
+            {taskBadge}
             {note.window.isOpen && !isTrash && (
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
@@ -186,7 +218,7 @@ export function NoteCard({
       onClick={() => {
         if (!isTrash) onOpen(note.id);
       }}
-      className="paper-surface group flex h-48 cursor-pointer flex-col justify-between rounded-2xl border p-4 transition-all duration-150 hover:-translate-y-0.5"
+      className="paper-surface group flex h-52 cursor-pointer flex-col justify-between rounded-2xl border p-4 transition-all duration-150 hover:-translate-y-0.5"
       style={{
         backgroundColor: 'var(--note-bg)',
         borderColor: 'var(--note-border)',
@@ -200,27 +232,45 @@ export function NoteCard({
             {note.isPinned && <Pin size={12} className="shrink-0 rotate-45" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14.5px] font-semibold tracking-tight">{titleText}</h3>
           </div>
-          {note.window.isOpen && !isTrash && (
-            <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
-              style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--note-accent)' }} />
-              Açık
-            </span>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {taskBadge}
+            {note.window.isOpen && !isTrash && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+                style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--note-accent)' }} />
+                Açık
+              </span>
+            )}
+          </div>
         </div>
 
         <p
-          className="mt-2 line-clamp-4 text-[13px] leading-relaxed whitespace-pre-wrap"
+          className="mt-2 line-clamp-3 text-[13px] leading-relaxed whitespace-pre-wrap"
           style={{ color: 'var(--note-muted)' }}
         >
           {bodyPreview}
         </p>
+
+        {note.tags.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {note.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                style={{ backgroundColor: 'rgba(128, 120, 108, 0.12)', color: 'var(--note-muted)' }}
+              >
+                <Hash size={9} />
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div
-        className="mt-3 flex items-center justify-between border-t pt-2.5"
+        className="mt-2 flex items-center justify-between border-t pt-2.5"
         style={{ borderColor: 'var(--note-border)' }}
       >
         <span className="text-[11.5px]" style={{ color: 'var(--note-muted)' }}>

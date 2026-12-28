@@ -1,0 +1,108 @@
+use std::fs;
+
+use chrono::Utc;
+use rusqlite::{params, OptionalExtension};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+use crate::db::notes_repo::fetch_note_by_id;
+use crate::db::Database;
+use crate::domain::error::{AppResult, PinfoldError};
+use crate::domain::models::NoteAttachment;
+
+const MAX_ATTACHMENT_BYTES: usize = 15 * 1024 * 1024;
+
+fn extension_for_mime(mime: &str) -> AppResult<&'static str> {
+    match mime.to_ascii_lowercase().as_str() {
+        "image/png" => Ok("png"),
+        "image/jpeg" | "image/jpg" => Ok("jpg"),
+        "image/webp" => Ok("webp"),
+        "image/gif" => Ok("gif"),
+        _ => Err(PinfoldError::Validation(format!(
+            "Desteklenmeyen görsel biçimi: {}",
+            mime
+        ))),
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let digest = hasher.finalize();
+    digest.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+impl Database {
+    pub fn save_attachment(
+        &self,
+        note_id: &str,
+        mime_type: &str,
+        bytes: &[u8],
+    ) -> AppResult<NoteAttachment> {
+        if bytes.is_empty() || bytes.len() > MAX_ATTACHMENT_BYTES {
+            return Err(PinfoldError::Validation(
+                "Görsel boyutu 15 MB sınırını aşıyor veya boş.".to_string(),
+            ));
+        }
+
+        let ext = extension_for_mime(mime_type)?;
+        let hash = sha256_hex(bytes);
+        let file_name = format!("{}.{}", hash, ext);
+        let full_path = self.attachments_dir().join(&file_name);
+
+        if !full_path.exists() {
+            fs::write(&full_path, bytes)?;
+        }
+
+        let full_path_str = full_path.to_string_lossy().into_owned();
+        let size_bytes = bytes.len() as i64;
+        let now = Utc::now().to_rfc3339();
+
+        self.with_conn(|conn| {
+            let _ = fetch_note_by_id(conn, note_id)?;
+            let existing: Option<NoteAttachment> = conn
+                .query_row(
+                    "SELECT id, note_id, sha256, mime_type, file_name, size_bytes, created_at
+                     FROM note_attachments
+                     WHERE note_id = ?1 AND sha256 = ?2",
+                    params![note_id, hash],
+                    |row| {
+                        Ok(NoteAttachment {
+                            id: row.get(0)?,
+                            note_id: row.get(1)?,
+                            sha256: row.get(2)?,
+                            mime_type: row.get(3)?,
+                            file_name: row.get(4)?,
+                            file_path: full_path_str.clone(),
+                            size_bytes: row.get(5)?,
+                            created_at: row.get(6)?,
+                        })
+                    },
+                )
+                .optional()?;
+
+            if let Some(attachment) = existing {
+                return Ok(attachment);
+            }
+
+            let id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO note_attachments (
+                    id, note_id, sha256, mime_type, file_name, size_bytes, created_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![id, note_id, hash, mime_type, file_name, size_bytes, now],
+            )?;
+
+            Ok(NoteAttachment {
+                id,
+                note_id: note_id.to_string(),
+                sha256: hash,
+                mime_type: mime_type.to_string(),
+                file_name,
+                file_path: full_path_str,
+                size_bytes,
+                created_at: now,
+            })
+        })
+    }
+}

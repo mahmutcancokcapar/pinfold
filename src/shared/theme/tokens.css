@@ -343,6 +343,14 @@ body,
   text-underline-offset: 2px;
 }
 
+.pinfold-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 0.5rem 0;
+  border: 1px solid var(--note-border);
+}
+
 .pinfold-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;

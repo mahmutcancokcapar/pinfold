@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { save } from '@tauri-apps/plugin-dialog';
 import {
   Archive,
+  Hash,
   LayoutGrid,
   List,
   Plus,
@@ -18,7 +20,15 @@ import { UpdateBanner } from '@/features/hub/UpdateBanner';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import { applyThemeMode, NOTE_PALETTE } from '@/shared/theme/palette';
-import type { AppSettings, HubLayout, Note, NoteColor, NoteView } from '@/shared/types/note';
+import type {
+  AppSettings,
+  ExportFormat,
+  HubLayout,
+  Note,
+  NoteColor,
+  NoteView,
+  TagSummary,
+} from '@/shared/types/note';
 
 const VIEW_ITEMS: { id: NoteView; label: string; icon: typeof StickyNote }[] = [
   { id: 'active', label: 'Tüm Notlar', icon: StickyNote },
@@ -26,45 +36,59 @@ const VIEW_ITEMS: { id: NoteView; label: string; icon: typeof StickyNote }[] = [
   { id: 'trash', label: 'Çöp Kutusu', icon: Trash2 },
 ];
 
+function inferExportFormat(path: string): ExportFormat {
+  const lower = path.toLowerCase();
+  if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
+  if (lower.endsWith('.txt')) return 'txt';
+  return 'md';
+}
+
 export function HubApp() {
   const { settings, setSettings } = useAppSettings();
   const [view, setView] = useState<NoteView>('active');
   const [query, setQuery] = useState('');
   const [colorFilter, setColorFilter] = useState<NoteColor | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [tags, setTags] = useState<TagSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadNotes = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
-      const items = await pinfoldApi.listNotes({
-        view,
-        query: query.trim() || undefined,
-        color: colorFilter,
-      });
+      const [items, tagList] = await Promise.all([
+        pinfoldApi.listNotes({
+          view,
+          query: query.trim() || undefined,
+          color: colorFilter,
+          tag: tagFilter,
+        }),
+        pinfoldApi.listTags(),
+      ]);
       setNotes(items);
+      setTags(tagList);
     } finally {
       setLoading(false);
     }
-  }, [view, query, colorFilter]);
+  }, [view, query, colorFilter, tagFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadNotes();
+      void loadData();
     }, query ? 120 : 0);
     return () => window.clearTimeout(timer);
-  }, [loadNotes, query]);
+  }, [loadData, query]);
 
   useEffect(() => {
     const unlistenPromise = pinfoldApi.onNotesChanged(() => {
-      void loadNotes();
+      void loadData();
     });
     return () => {
       void unlistenPromise.then((fn) => fn());
     };
-  }, [loadNotes]);
+  }, [loadData]);
 
   const handleCreateNote = useCallback(async () => {
     await pinfoldApi.createNote({
@@ -103,6 +127,23 @@ export function HubApp() {
     await pinfoldApi.updateNote({ id: note.id, isPinned: !note.isPinned });
   };
 
+  const handleExportNote = async (note: Note) => {
+    const baseName = (note.title.trim() || 'pinfold-not')
+      .replace(/[<>:"/\\|?*]/g, '-')
+      .slice(0, 60);
+    const dest = await save({
+      title: 'Notu Dışa Aktar',
+      defaultPath: `${baseName}.md`,
+      filters: [
+        { name: 'Markdown', extensions: ['md'] },
+        { name: 'Düz Metin', extensions: ['txt'] },
+        { name: 'HTML', extensions: ['html'] },
+      ],
+    });
+    if (!dest) return;
+    await pinfoldApi.exportNote(note.id, inferExportFormat(dest), dest);
+  };
+
   return (
     <div
       className="flex h-full flex-col overflow-hidden border"
@@ -113,6 +154,7 @@ export function HubApp() {
       }}
     >
       <HubTitlebar
+        onOpenQuickCapture={() => void pinfoldApi.openQuickCapture()}
         onGatherWindows={() => void pinfoldApi.gatherNoteWindows()}
         onOpenSettings={() => setSettingsOpen(true)}
       />
@@ -121,7 +163,7 @@ export function HubApp() {
 
       <div className="flex min-h-0 flex-1">
         <aside
-          className="flex w-56 shrink-0 flex-col justify-between border-r p-3.5"
+          className="flex w-56 shrink-0 flex-col justify-between overflow-y-auto border-r p-3.5"
           style={{
             backgroundColor: 'var(--hub-sidebar)',
             borderColor: 'var(--hub-border)',
@@ -199,10 +241,53 @@ export function HubApp() {
                 })}
               </div>
             </div>
+
+            {tags.length > 0 && (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between px-1">
+                  <span className="text-[11px] font-semibold tracking-wider uppercase" style={{ color: 'var(--hub-ink-subtle)' }}>
+                    Etiketler
+                  </span>
+                  {tagFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setTagFilter(null)}
+                      className="text-[11px] font-medium hover:underline"
+                      style={{ color: 'var(--hub-accent)' }}
+                    >
+                      Temizle
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  {tags.map((item) => {
+                    const active = tagFilter === item.name;
+                    return (
+                      <button
+                        key={item.name}
+                        type="button"
+                        onClick={() => setTagFilter(active ? null : item.name)}
+                        className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--hub-surface)' : 'transparent',
+                          color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
+                        }}
+                      >
+                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                          <Hash size={12} style={{ color: active ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }} />
+                          <span className="truncate">{item.name}</span>
+                        </span>
+                        <span className="text-[10.5px] opacity-65">{item.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div
-            className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px]"
+            className="mt-4 flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px]"
             style={{ color: 'var(--hub-ink-subtle)' }}
           >
             <ShieldCheck size={14} style={{ color: 'var(--hub-accent)' }} />
@@ -304,8 +389,8 @@ export function HubApp() {
                   <StickyNote size={22} />
                 </div>
                 <p className="text-[14.5px] font-medium" style={{ color: 'var(--hub-ink)' }}>
-                  {query
-                    ? 'Aramanızla eşleşen not bulunamadı'
+                  {query || tagFilter
+                    ? 'Filtreyle eşleşen not bulunamadı'
                     : view === 'archived'
                       ? 'Arşivde henüz not yok'
                       : view === 'trash'
@@ -313,13 +398,13 @@ export function HubApp() {
                         : 'İlk yapışkan notunu oluştur'}
                 </p>
                 <p className="mt-1 max-w-xs text-[12.5px]" style={{ color: 'var(--hub-ink-muted)' }}>
-                  {query
-                    ? 'Farklı bir anahtar kelime deneyebilir veya renk filtresini temizleyebilirsin.'
+                  {query || tagFilter
+                    ? 'Farklı bir anahtar kelime deneyebilir veya renk/etiket filtresini temizleyebilirsin.'
                     : view === 'active'
-                      ? 'Ctrl+N ile anında bağımsız bir not penceresi açabilirsin.'
+                      ? `Ctrl+N ile yeni not açabilir veya ${settings.quickCaptureShortcut} ile hızlı not alabilirsin.`
                       : 'Pencereyi kapatmak notları silmez; hepsi burada güvenle saklanır.'}
                 </p>
-                {view === 'active' && !query && (
+                {view === 'active' && !query && !tagFilter && (
                   <button
                     type="button"
                     onClick={() => void handleCreateNote()}
@@ -341,6 +426,7 @@ export function HubApp() {
                     view={view}
                     onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
                     onTogglePin={(n) => void handleTogglePin(n)}
+                    onExport={(n) => void handleExportNote(n)}
                     onArchive={(id) => void pinfoldApi.archiveNote(id)}
                     onUnarchive={(id) => void pinfoldApi.unarchiveNote(id)}
                     onTrash={(id) => void pinfoldApi.trashNote(id)}
@@ -359,6 +445,7 @@ export function HubApp() {
                     view={view}
                     onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
                     onTogglePin={(n) => void handleTogglePin(n)}
+                    onExport={(n) => void handleExportNote(n)}
                     onArchive={(id) => void pinfoldApi.archiveNote(id)}
                     onUnarchive={(id) => void pinfoldApi.unarchiveNote(id)}
                     onTrash={(id) => void pinfoldApi.trashNote(id)}
@@ -376,6 +463,10 @@ export function HubApp() {
         <SettingsDrawer
           settings={settings}
           onUpdate={handleUpdateSettings}
+          onSettingsReplaced={(next) => {
+            applyThemeMode(next.theme);
+            setSettings(next);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

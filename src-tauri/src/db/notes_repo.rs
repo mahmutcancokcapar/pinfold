@@ -2,6 +2,7 @@ use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
+use crate::db::revisions_repo::maybe_snapshot_before_update;
 use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
@@ -12,7 +13,8 @@ use crate::domain::turkish::{build_fts_query, normalize_turkish};
 
 const SELECT_NOTE_COLUMNS: &str = "
     n.id, n.title, n.content_json, n.content_text, n.editor_mode, n.color,
-    n.is_pinned, n.is_archived, n.is_locked, n.deleted_at, n.created_at, n.updated_at,
+    n.is_pinned, n.is_archived, n.is_locked, n.tasks_completed, n.tasks_total,
+    n.deleted_at, n.created_at, n.updated_at,
     w.is_open, w.x, w.y, w.width, w.height, w.always_on_top, w.opacity, w.is_collapsed, w.expanded_height
 ";
 
@@ -29,25 +31,44 @@ fn map_note_row(row: &Row<'_>) -> rusqlite::Result<Note> {
         is_pinned: row.get::<_, i64>(6)? != 0,
         is_archived: row.get::<_, i64>(7)? != 0,
         is_locked: row.get::<_, i64>(8)? != 0,
-        deleted_at: row.get(9)?,
-        created_at: row.get(10)?,
-        updated_at: row.get(11)?,
+        tasks_completed: row.get(9)?,
+        tasks_total: row.get(10)?,
+        tags: Vec::new(),
+        deleted_at: row.get(11)?,
+        created_at: row.get(12)?,
+        updated_at: row.get(13)?,
         window: NoteWindowState {
             note_id: id,
-            is_open: row.get::<_, i64>(12)? != 0,
-            x: row.get(13)?,
-            y: row.get(14)?,
-            width: row.get(15)?,
-            height: row.get(16)?,
-            always_on_top: row.get::<_, i64>(17)? != 0,
-            opacity: row.get(18)?,
-            is_collapsed: row.get::<_, i64>(19)? != 0,
-            expanded_height: row.get(20)?,
+            is_open: row.get::<_, i64>(14)? != 0,
+            x: row.get(15)?,
+            y: row.get(16)?,
+            width: row.get(17)?,
+            height: row.get(18)?,
+            always_on_top: row.get::<_, i64>(19)? != 0,
+            opacity: row.get(20)?,
+            is_collapsed: row.get::<_, i64>(21)? != 0,
+            expanded_height: row.get(22)?,
         },
     })
 }
 
-fn sync_fts_entry(
+fn load_tags_for_note(conn: &Connection, note_id: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT t.name
+         FROM tags t
+         JOIN note_tags nt ON nt.tag_id = t.id
+         WHERE nt.note_id = ?1
+         ORDER BY t.name ASC",
+    )?;
+    let rows = stmt.query_map(params![note_id], |row| row.get::<_, String>(0))?;
+    let mut tags = Vec::new();
+    for row in rows {
+        tags.push(row?);
+    }
+    Ok(tags)
+}
+
+pub(crate) fn sync_fts_entry(
     conn: &Connection,
     note_id: &str,
     title: &str,
@@ -67,14 +88,17 @@ fn sync_fts_entry(
     Ok(())
 }
 
-fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
+pub(crate) fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
     let sql = format!(
         "SELECT {} FROM notes n JOIN note_windows w ON w.note_id = n.id WHERE n.id = ?1",
         SELECT_NOTE_COLUMNS
     );
-    conn.query_row(&sql, params![id], map_note_row)
+    let mut note = conn
+        .query_row(&sql, params![id], map_note_row)
         .optional()?
-        .ok_or_else(|| PinfoldError::NotFound(id.to_string()))
+        .ok_or_else(|| PinfoldError::NotFound(id.to_string()))?;
+    note.tags = load_tags_for_note(conn, &note.id)?;
+    Ok(note)
 }
 
 impl Database {
@@ -95,8 +119,9 @@ impl Database {
             tx.execute(
                 "INSERT INTO notes (
                     id, title, content_json, content_text, search_text, editor_mode, color,
-                    is_pinned, is_archived, is_locked, deleted_at, created_at, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, NULL, ?8, ?9)",
+                    is_pinned, is_archived, is_locked, tasks_completed, tasks_total,
+                    deleted_at, created_at, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, 0, 0, NULL, ?8, ?9)",
                 params![
                     id,
                     title,
@@ -141,6 +166,12 @@ impl Database {
                 conditions.push(format!("notes_fts MATCH ?{}", bound.len()));
             }
 
+            if let Some(tag) = filter.tag.filter(|t| !t.trim().is_empty()) {
+                sql.push_str("JOIN note_tags nt ON nt.note_id = n.id JOIN tags t ON t.id = nt.tag_id ");
+                bound.push(tag.trim().to_string());
+                conditions.push(format!("t.name = ?{}", bound.len()));
+            }
+
             match filter.view {
                 NoteView::Active => {
                     conditions.push("n.deleted_at IS NULL AND n.is_archived = 0".to_string());
@@ -171,7 +202,9 @@ impl Database {
 
             let mut notes = Vec::new();
             for row in rows {
-                notes.push(row?);
+                let mut note = row?;
+                note.tags = load_tags_for_note(conn, &note.id)?;
+                notes.push(note);
             }
             Ok(notes)
         })
@@ -180,19 +213,29 @@ impl Database {
     pub fn update_note(&self, input: UpdateNoteInput) -> AppResult<Note> {
         self.with_conn(|conn| {
             let existing = fetch_note_by_id(conn, &input.id)?;
-            let title = input.title.unwrap_or(existing.title);
-            let content_json = input.content_json.unwrap_or(existing.content_json);
-            let content_text = input.content_text.unwrap_or(existing.content_text);
+            let title = input.title.unwrap_or_else(|| existing.title.clone());
+            let content_json = input
+                .content_json
+                .unwrap_or_else(|| existing.content_json.clone());
+            let content_text = input
+                .content_text
+                .unwrap_or_else(|| existing.content_text.clone());
             let editor_mode = input.editor_mode.unwrap_or(existing.editor_mode);
             let color = input
                 .color
                 .map(|c| sanitize_color(&c))
-                .unwrap_or(existing.color);
+                .unwrap_or_else(|| existing.color.clone());
             let is_pinned = input.is_pinned.unwrap_or(existing.is_pinned);
+            let tasks_completed = input.tasks_completed.unwrap_or(existing.tasks_completed).max(0);
+            let tasks_total = input
+                .tasks_total
+                .unwrap_or(existing.tasks_total)
+                .max(tasks_completed);
             let search_text = normalize_turkish(&format!("{} {}", title, content_text));
             let now = Utc::now().to_rfc3339();
 
             let tx = conn.transaction()?;
+            maybe_snapshot_before_update(&tx, &existing, &title, &content_text)?;
             tx.execute(
                 "UPDATE notes SET
                     title = ?1,
@@ -202,8 +245,10 @@ impl Database {
                     editor_mode = ?5,
                     color = ?6,
                     is_pinned = ?7,
-                    updated_at = ?8
-                 WHERE id = ?9",
+                    tasks_completed = ?8,
+                    tasks_total = ?9,
+                    updated_at = ?10
+                 WHERE id = ?11",
                 params![
                     title,
                     content_json,
@@ -212,6 +257,8 @@ impl Database {
                     editor_mode.as_str(),
                     color,
                     i64::from(is_pinned),
+                    tasks_completed,
+                    tasks_total,
                     now,
                     input.id
                 ],
@@ -387,7 +434,9 @@ impl Database {
             let rows = stmt.query_map([], map_note_row)?;
             let mut notes = Vec::new();
             for row in rows {
-                notes.push(row?);
+                let mut note = row?;
+                note.tags = load_tags_for_note(conn, &note.id)?;
+                notes.push(note);
             }
             Ok(notes)
         })
@@ -418,6 +467,15 @@ impl Database {
                     }
                     "hub_layout" if matches!(value.as_str(), "grid" | "list") => {
                         settings.hub_layout = value;
+                    }
+                    "quick_capture_shortcut" if !value.trim().is_empty() => {
+                        settings.quick_capture_shortcut = value;
+                    }
+                    "launch_on_startup" => {
+                        settings.launch_on_startup = value == "true";
+                    }
+                    "minimize_to_tray" => {
+                        settings.minimize_to_tray = value == "true";
                     }
                     _ => {}
                 }
@@ -459,6 +517,24 @@ impl Database {
                     params![layout],
                 )?;
             }
+            if let Some(shortcut) = input.quick_capture_shortcut.filter(|s| !s.trim().is_empty()) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('quick_capture_shortcut', ?1)",
+                    params![shortcut.trim()],
+                )?;
+            }
+            if let Some(launch) = input.launch_on_startup {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('launch_on_startup', ?1)",
+                    params![if launch { "true" } else { "false" }],
+                )?;
+            }
+            if let Some(tray) = input.minimize_to_tray {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('minimize_to_tray', ?1)",
+                    params![if tray { "true" } else { "false" }],
+                )?;
+            }
             tx.commit()?;
             Ok(())
         })?;
@@ -494,6 +570,7 @@ mod tests {
                 view: NoteView::Active,
                 query: Some("igdir cagri".to_string()),
                 color: None,
+                tag: None,
             })
             .expect("search");
         assert_eq!(hits.len(), 1);
@@ -508,6 +585,7 @@ mod tests {
                 view: NoteView::Active,
                 query: Some("istanbul".to_string()),
                 color: None,
+                tag: None,
             })
             .expect("search after trash");
         assert!(active_after_trash.is_empty());
@@ -520,6 +598,7 @@ mod tests {
                 view: NoteView::Active,
                 query: Some("ISTANBUL".to_string()),
                 color: None,
+                tag: None,
             })
             .expect("search after restore");
         assert_eq!(hits_after_restore.len(), 1);
@@ -550,9 +629,82 @@ mod tests {
                 view: NoteView::Active,
                 query: Some("kasa".to_string()),
                 color: None,
+                tag: None,
             })
             .expect("search");
         assert!(hits.is_empty());
+    }
+
+    #[test]
+    fn snapshots_large_delete_and_restores_preserving_current_state() {
+        let dir = tempdir().expect("tempdir");
+        let db = Database::open(dir.path()).expect("db open");
+
+        let long_text = "Pinfold sürüm geçmişi için yeterince uzun bir deneme metni yazıyoruz ki büyük silme tetiklensin.";
+        let note = db
+            .create_note(CreateNoteInput {
+                title: Some("Taslak".to_string()),
+                content_text: Some(long_text.to_string()),
+                ..Default::default()
+            })
+            .expect("create");
+
+        db.update_note(UpdateNoteInput {
+            id: note.id.clone(),
+            content_text: Some("Kısa".to_string()),
+            ..Default::default()
+        })
+        .expect("large delete update");
+
+        let revisions = db.list_revisions(&note.id).expect("list revisions");
+        assert_eq!(revisions.len(), 1);
+        assert_eq!(revisions[0].reason, "large_delete");
+        assert_eq!(revisions[0].content_text, long_text);
+
+        let restored = db
+            .restore_revision(&note.id, &revisions[0].id)
+            .expect("restore");
+        assert_eq!(restored.content_text, long_text);
+
+        let revisions_after = db.list_revisions(&note.id).expect("list after restore");
+        assert_eq!(revisions_after.len(), 2);
+        assert_eq!(revisions_after[0].reason, "before_restore");
+    }
+
+    #[test]
+    fn tags_filtering_and_attachment_deduplication() {
+        let dir = tempdir().expect("tempdir");
+        let db = Database::open(dir.path()).expect("db open");
+
+        let note = db
+            .create_note(CreateNoteInput {
+                title: Some("Tasarım".to_string()),
+                ..Default::default()
+            })
+            .expect("create");
+
+        let tagged = db.add_tag_to_note(&note.id, "#ui").expect("add tag");
+        assert_eq!(tagged.tags, vec!["ui"]);
+
+        let filtered = db
+            .list_notes(ListNotesFilter {
+                view: NoteView::Active,
+                query: None,
+                color: None,
+                tag: Some("ui".to_string()),
+            })
+            .expect("filter by tag");
+        assert_eq!(filtered.len(), 1);
+
+        let png_bytes = b"\x89PNG\r\n\x1a\nfake-image-payload";
+        let first = db
+            .save_attachment(&note.id, "image/png", png_bytes)
+            .expect("save 1");
+        let second = db
+            .save_attachment(&note.id, "image/png", png_bytes)
+            .expect("save 2");
+        assert_eq!(first.id, second.id);
+        assert_eq!(first.sha256, second.sha256);
     }
 
     #[test]

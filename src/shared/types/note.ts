@@ -15,6 +15,8 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type HubLayout = 'grid' | 'list';
 
+export type ExportFormat = 'md' | 'txt' | 'html';
+
 export interface NoteWindowState {
   noteId: string;
   isOpen: boolean;
@@ -38,10 +40,45 @@ export interface Note {
   isPinned: boolean;
   isArchived: boolean;
   isLocked: boolean;
+  tasksCompleted: number;
+  tasksTotal: number;
+  tags: string[];
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
   window: NoteWindowState;
+}
+
+export interface NoteRevision {
+  id: string;
+  noteId: string;
+  title: string;
+  contentJson: string;
+  contentText: string;
+  editorMode: EditorMode;
+  reason: string;
+  createdAt: string;
+}
+
+export interface NoteAttachment {
+  id: string;
+  noteId: string;
+  sha256: string;
+  mimeType: string;
+  fileName: string;
+  filePath: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface TagSummary {
+  name: string;
+  count: number;
+}
+
+export interface BackupImportResult {
+  safetyBackupPath: string;
+  restoredAttachments: number;
 }
 
 export interface CreateNoteInput {
@@ -61,12 +98,15 @@ export interface UpdateNoteInput {
   editorMode?: EditorMode;
   color?: NoteColor;
   isPinned?: boolean;
+  tasksCompleted?: number;
+  tasksTotal?: number;
 }
 
 export interface ListNotesFilter {
   view: NoteView;
   query?: string;
   color?: NoteColor | null;
+  tag?: string | null;
 }
 
 export interface AppSettings {
@@ -75,6 +115,9 @@ export interface AppSettings {
   restoreOpenNotes: boolean;
   autoCheckUpdates: boolean;
   hubLayout: HubLayout;
+  quickCaptureShortcut: string;
+  launchOnStartup: boolean;
+  minimizeToTray: boolean;
 }
 
 export interface UpdateSettingsInput {
@@ -83,4 +126,7 @@ export interface UpdateSettingsInput {
   restoreOpenNotes?: boolean;
   autoCheckUpdates?: boolean;
   hubLayout?: HubLayout;
+  quickCaptureShortcut?: string;
+  launchOnStartup?: boolean;
+  minimizeToTray?: boolean;
 }

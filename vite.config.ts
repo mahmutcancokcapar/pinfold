@@ -33,6 +33,7 @@ export default defineConfig({
       input: {
         hub: resolve(__dirname, 'hub.html'),
         note: resolve(__dirname, 'note.html'),
+        quickCapture: resolve(__dirname, 'quick-capture.html'),
       },
     },
   },

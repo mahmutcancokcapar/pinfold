@@ -3,9 +3,14 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type {
   AppSettings,
+  BackupImportResult,
   CreateNoteInput,
+  ExportFormat,
   ListNotesFilter,
   Note,
+  NoteAttachment,
+  NoteRevision,
+  TagSummary,
   UpdateNoteInput,
   UpdateSettingsInput,
 } from '@/shared/types/note';
@@ -27,6 +32,26 @@ export const pinfoldApi = {
     invoke<Note>('set_note_always_on_top', { id, alwaysOnTop }),
   focusHub: () => invoke<void>('focus_hub'),
   gatherNoteWindows: () => invoke<number>('gather_note_windows'),
+  openQuickCapture: () => invoke<void>('open_quick_capture'),
+  closeQuickCapture: () => invoke<void>('close_quick_capture'),
+  setQuickCaptureShortcut: (shortcut: string) =>
+    invoke<AppSettings>('set_quick_capture_shortcut', { shortcut }),
+  setLaunchOnStartup: (enabled: boolean) =>
+    invoke<AppSettings>('set_launch_on_startup', { enabled }),
+  listRevisions: (noteId: string) => invoke<NoteRevision[]>('list_revisions', { noteId }),
+  restoreRevision: (noteId: string, revisionId: string) =>
+    invoke<Note>('restore_revision', { noteId, revisionId }),
+  listTags: () => invoke<TagSummary[]>('list_tags'),
+  addTagToNote: (noteId: string, tag: string) =>
+    invoke<Note>('add_tag_to_note', { noteId, tag }),
+  removeTagFromNote: (noteId: string, tag: string) =>
+    invoke<Note>('remove_tag_from_note', { noteId, tag }),
+  saveAttachment: (noteId: string, mimeType: string, bytes: number[]) =>
+    invoke<NoteAttachment>('save_attachment', { noteId, mimeType, bytes }),
+  exportBackup: (destPath: string) => invoke<void>('export_backup', { destPath }),
+  importBackup: (zipPath: string) => invoke<BackupImportResult>('import_backup', { zipPath }),
+  exportNote: (noteId: string, format: ExportFormat, destPath: string) =>
+    invoke<void>('export_note', { noteId, format, destPath }),
   getSettings: () => invoke<AppSettings>('get_settings'),
   updateSettings: (input: UpdateSettingsInput) => invoke<AppSettings>('update_settings', { input }),
   prepareForUpdate: () => invoke<string>('prepare_for_update'),

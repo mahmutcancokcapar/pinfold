@@ -8,6 +8,7 @@ use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{Note, UpdateWindowStateInput};
 
 pub const HUB_WINDOW_LABEL: &str = "hub";
+pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
 
 pub fn note_window_label(note_id: &str) -> String {
@@ -301,6 +302,98 @@ pub fn focus_hub_window(app: &AppHandle) -> AppResult<()> {
         let _ = hub.set_focus();
     }
     Ok(())
+}
+
+pub fn open_quick_capture_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let monitors = collect_monitor_rects(app);
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1440,
+        height: 900,
+    });
+    let width = 460;
+    let height = 230;
+    let x = primary.x + (primary.width - width) / 2;
+    let y = primary.y + 120;
+
+    let window = WebviewWindowBuilder::new(
+        app,
+        QUICK_CAPTURE_LABEL,
+        WebviewUrl::App("quick-capture.html".into()),
+    )
+    .title("Pinfold Hızlı Not")
+    .inner_size(width as f64, height as f64)
+    .min_inner_size(360.0, 180.0)
+    .position(x as f64, y as f64)
+    .decorations(false)
+    .shadow(true)
+    .resizable(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .build()
+    .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    let _ = window.set_focus();
+    Ok(())
+}
+
+pub fn close_quick_capture_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        let _ = window.close();
+    }
+    Ok(())
+}
+
+pub fn toggle_quick_capture_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        if existing.is_visible().unwrap_or(false) && existing.is_focused().unwrap_or(false) {
+            let _ = existing.close();
+            return Ok(());
+        }
+    }
+    open_quick_capture_window(app)
+}
+
+pub fn close_all_note_windows(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("note-") {
+            let _ = window.close();
+        }
+    }
+}
+
+pub fn configure_hub_window(app: &AppHandle, start_hidden: bool) {
+    let Some(hub) = app.get_webview_window(HUB_WINDOW_LABEL) else {
+        return;
+    };
+
+    if start_hidden {
+        let _ = hub.hide();
+    }
+
+    let app_handle = app.clone();
+    let hub_ref = hub.clone();
+    hub.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            let db = app_handle.state::<Database>();
+            let minimize_to_tray = db
+                .get_settings()
+                .map(|s| s.minimize_to_tray)
+                .unwrap_or(true);
+            if minimize_to_tray {
+                api.prevent_close();
+                let _ = hub_ref.hide();
+            }
+        }
+    });
 }
 
 pub fn gather_note_windows(app: &AppHandle, db: &Database) -> AppResult<usize> {

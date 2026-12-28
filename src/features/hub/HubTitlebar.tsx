@@ -1,12 +1,17 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Layers, Minus, Settings, Square, X } from 'lucide-react';
+import { Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
 
 interface HubTitlebarProps {
+  onOpenQuickCapture: () => void;
   onGatherWindows: () => void;
   onOpenSettings: () => void;
 }
 
-export function HubTitlebar({ onGatherWindows, onOpenSettings }: HubTitlebarProps) {
+export function HubTitlebar({
+  onOpenQuickCapture,
+  onGatherWindows,
+  onOpenSettings,
+}: HubTitlebarProps) {
   const appWindow = getCurrentWindow();
 
   return (
@@ -38,6 +43,17 @@ export function HubTitlebar({ onGatherWindows, onOpenSettings }: HubTitlebarProp
       </div>
 
       <div className="flex items-center gap-1">
+        <button
+          type="button"
+          title="Hızlı Not (Quick Capture)"
+          onClick={onOpenQuickCapture}
+          className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--hub-ink-muted)' }}
+        >
+          <Sparkles size={13.5} style={{ color: 'var(--hub-accent)' }} />
+          <span className="hidden md:inline">Hızlı Not</span>
+        </button>
+
         <button
           type="button"
           title="Açık Not Pencerelerini Topla"

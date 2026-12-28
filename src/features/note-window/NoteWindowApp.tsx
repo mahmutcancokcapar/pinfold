@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FileCode2,
+  History,
   LayoutGrid,
   Palette,
   Pin,
@@ -10,8 +11,10 @@ import {
 } from 'lucide-react';
 
 import { PlainNoteEditor } from '@/features/editor/PlainNoteEditor';
-import { RichNoteEditor } from '@/features/editor/RichNoteEditor';
+import { RichNoteEditor, type RichEditorPayload } from '@/features/editor/RichNoteEditor';
 import { ColorPickerPopover } from '@/features/note-window/ColorPickerPopover';
+import { RevisionDrawer } from '@/features/note-window/RevisionDrawer';
+import { TagBar } from '@/features/note-window/TagBar';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import type { EditorMode, Note, NoteColor } from '@/shared/types/note';
@@ -31,9 +34,12 @@ export function NoteWindowApp() {
   const [title, setTitle] = useState('');
   const [contentJson, setContentJson] = useState('');
   const [contentText, setContentText] = useState('');
+  const [tasksCompleted, setTasksCompleted] = useState(0);
+  const [tasksTotal, setTasksTotal] = useState(0);
   const [editorMode, setEditorMode] = useState<EditorMode>('rich');
   const [editorKey, setEditorKey] = useState(0);
   const [showColors, setShowColors] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [windowFocused, setWindowFocused] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -45,7 +51,30 @@ export function NoteWindowApp() {
     contentJson: '',
     contentText: '',
     editorMode: 'rich' as EditorMode,
+    tasksCompleted: 0,
+    tasksTotal: 0,
   });
+
+  const hydrateFromNote = useCallback((loaded: Note, resetEditor = false) => {
+    setNote(loaded);
+    setTitle(loaded.title);
+    setContentJson(loaded.contentJson);
+    setContentText(loaded.contentText);
+    setTasksCompleted(loaded.tasksCompleted);
+    setTasksTotal(loaded.tasksTotal);
+    setEditorMode(loaded.editorMode);
+    latestDraftRef.current = {
+      title: loaded.title,
+      contentJson: loaded.contentJson,
+      contentText: loaded.contentText,
+      editorMode: loaded.editorMode,
+      tasksCompleted: loaded.tasksCompleted,
+      tasksTotal: loaded.tasksTotal,
+    };
+    if (resetEditor) {
+      setEditorKey((k) => k + 1);
+    }
+  }, []);
 
   useEffect(() => {
     if (!noteId) {
@@ -58,17 +87,7 @@ export function NoteWindowApp() {
       .getNote(noteId)
       .then((loaded) => {
         if (!active) return;
-        setNote(loaded);
-        setTitle(loaded.title);
-        setContentJson(loaded.contentJson);
-        setContentText(loaded.contentText);
-        setEditorMode(loaded.editorMode);
-        latestDraftRef.current = {
-          title: loaded.title,
-          contentJson: loaded.contentJson,
-          contentText: loaded.contentText,
-          editorMode: loaded.editorMode,
-        };
+        hydrateFromNote(loaded);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -79,16 +98,7 @@ export function NoteWindowApp() {
       if (!active || updated.id !== noteId) return;
       setNote(updated);
       if (!dirtyRef.current) {
-        setTitle(updated.title);
-        setContentJson(updated.contentJson);
-        setContentText(updated.contentText);
-        setEditorMode(updated.editorMode);
-        latestDraftRef.current = {
-          title: updated.title,
-          contentJson: updated.contentJson,
-          contentText: updated.contentText,
-          editorMode: updated.editorMode,
-        };
+        hydrateFromNote(updated);
       }
     });
 
@@ -96,7 +106,7 @@ export function NoteWindowApp() {
       active = false;
       void unlistenPromise.then((fn) => fn());
     };
-  }, [noteId]);
+  }, [noteId, hydrateFromNote]);
 
   const flushSave = useCallback(async () => {
     if (!noteId || !dirtyRef.current) return;
@@ -114,6 +124,8 @@ export function NoteWindowApp() {
         contentJson: draft.contentJson,
         contentText: draft.contentText,
         editorMode: draft.editorMode,
+        tasksCompleted: draft.tasksCompleted,
+        tasksTotal: draft.tasksTotal,
       });
       setNote(updated);
       setSaveStatus('saved');
@@ -162,11 +174,15 @@ export function NoteWindowApp() {
   };
 
   const handleRichChange = useCallback(
-    (payload: { contentJson: string; contentText: string }) => {
+    (payload: RichEditorPayload) => {
       setContentJson(payload.contentJson);
       setContentText(payload.contentText);
+      setTasksCompleted(payload.tasksCompleted);
+      setTasksTotal(payload.tasksTotal);
       latestDraftRef.current.contentJson = payload.contentJson;
       latestDraftRef.current.contentText = payload.contentText;
+      latestDraftRef.current.tasksCompleted = payload.tasksCompleted;
+      latestDraftRef.current.tasksTotal = payload.tasksTotal;
       scheduleSave();
     },
     [scheduleSave],
@@ -175,8 +191,12 @@ export function NoteWindowApp() {
   const handlePlainChange = (nextText: string) => {
     setContentText(nextText);
     setContentJson('');
+    setTasksCompleted(0);
+    setTasksTotal(0);
     latestDraftRef.current.contentText = nextText;
     latestDraftRef.current.contentJson = '';
+    latestDraftRef.current.tasksCompleted = 0;
+    latestDraftRef.current.tasksTotal = 0;
     scheduleSave();
   };
 
@@ -218,6 +238,13 @@ export function NoteWindowApp() {
       color: note?.color,
       openWindow: true,
     });
+  };
+
+  const handleRestoreRevision = async (revisionId: string) => {
+    if (!noteId) return;
+    await flushSave();
+    const restored = await pinfoldApi.restoreRevision(noteId, revisionId);
+    hydrateFromNote(restored, true);
   };
 
   useEffect(() => {
@@ -282,6 +309,18 @@ export function NoteWindowApp() {
             style={{ color: 'var(--note-muted)' }}
           >
             <Palette size={14} />
+          </button>
+          <button
+            type="button"
+            title="Sürüm Geçmişi"
+            onClick={() => {
+              void flushSave();
+              setShowHistory(true);
+            }}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            style={{ color: 'var(--note-muted)' }}
+          >
+            <History size={14} />
           </button>
         </div>
 
@@ -348,6 +387,14 @@ export function NoteWindowApp() {
         </div>
       )}
 
+      {showHistory && (
+        <RevisionDrawer
+          noteId={note.id}
+          onRestore={handleRestoreRevision}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
       <div className="px-4 pt-3 pb-1">
         <input
           type="text"
@@ -359,11 +406,26 @@ export function NoteWindowApp() {
         />
       </div>
 
+      <TagBar
+        tags={note.tags}
+        onAdd={async (tag) => {
+          const updated = await pinfoldApi.addTagToNote(note.id, tag);
+          setNote(updated);
+        }}
+        onRemove={async (tag) => {
+          const updated = await pinfoldApi.removeTagFromNote(note.id, tag);
+          setNote(updated);
+        }}
+      />
+
       {editorMode === 'rich' ? (
         <RichNoteEditor
           key={`${note.id}-${editorKey}`}
+          noteId={note.id}
           initialJson={contentJson}
           initialText={contentText}
+          tasksCompleted={tasksCompleted}
+          tasksTotal={tasksTotal}
           onChange={handleRichChange}
         />
       ) : (

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
-import { RefreshCw, X } from 'lucide-react';
+import { ArchiveRestore, Download, Keyboard, RefreshCw, X } from 'lucide-react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
@@ -10,6 +11,7 @@ import type { AppSettings, NoteColor, ThemeMode } from '@/shared/types/note';
 interface SettingsDrawerProps {
   settings: AppSettings;
   onUpdate: (patch: Partial<AppSettings>) => Promise<void>;
+  onSettingsReplaced: (next: AppSettings) => void;
   onClose: () => void;
 }
 
@@ -19,9 +21,113 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'dark', label: 'Koyu' },
 ];
 
-export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerProps) {
+function formatShortcutEvent(event: KeyboardEvent<HTMLButtonElement>): string | null {
+  const key = event.key;
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
+    return null;
+  }
+
+  const parts: string[] = [];
+  if (event.ctrlKey) parts.push('Ctrl');
+  if (event.altKey) parts.push('Alt');
+  if (event.shiftKey) parts.push('Shift');
+  if (event.metaKey) parts.push('Super');
+
+  if (parts.length === 0) {
+    return null;
+  }
+
+  const normalizedKey =
+    key === ' '
+      ? 'Space'
+      : key.length === 1
+        ? key.toUpperCase()
+        : key;
+
+  parts.push(normalizedKey);
+  return parts.join('+');
+}
+
+export function SettingsDrawer({
+  settings,
+  onUpdate,
+  onSettingsReplaced,
+  onClose,
+}: SettingsDrawerProps) {
+  const [recordingShortcut, setRecordingShortcut] = useState(false);
+  const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+
+  const handleShortcutKeyDown = async (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!recordingShortcut) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      setRecordingShortcut(false);
+      return;
+    }
+
+    const combo = formatShortcutEvent(event);
+    if (!combo) return;
+
+    setRecordingShortcut(false);
+    setShortcutFeedback(null);
+    try {
+      const updated = await pinfoldApi.setQuickCaptureShortcut(combo);
+      onSettingsReplaced(updated);
+      setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
+    } catch (err: unknown) {
+      setShortcutFeedback(
+        `${String(err)} Başka bir tuş birleşimi seçebilirsin.`,
+      );
+    }
+  };
+
+  const handleToggleAutostart = async (enabled: boolean) => {
+    try {
+      const updated = await pinfoldApi.setLaunchOnStartup(enabled);
+      onSettingsReplaced(updated);
+    } catch {
+      await onUpdate({ launchOnStartup: enabled });
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setBackupMessage(null);
+    const dest = await save({
+      title: 'Pinfold Yedeğini Kaydet',
+      defaultPath: `pinfold-yedek-${new Date().toISOString().slice(0, 10)}.zip`,
+      filters: [{ name: 'Pinfold Yedeği', extensions: ['zip'] }],
+    });
+    if (!dest) return;
+    try {
+      await pinfoldApi.exportBackup(dest);
+      setBackupMessage('Yerel yedek başarıyla kaydedildi.');
+    } catch (err: unknown) {
+      setBackupMessage(String(err));
+    }
+  };
+
+  const handleImportBackup = async () => {
+    setBackupMessage(null);
+    const selected = await open({
+      title: 'Pinfold Yedeği Seç',
+      multiple: false,
+      filters: [{ name: 'Pinfold Yedeği', extensions: ['zip'] }],
+    });
+    if (!selected || typeof selected !== 'string') return;
+    try {
+      const result = await pinfoldApi.importBackup(selected);
+      setBackupMessage(
+        `Yedek geri yüklendi (${result.restoredAttachments} ek). Mevcut verilerin güvenlik yedeği alındı.`,
+      );
+    } catch (err: unknown) {
+      setBackupMessage(String(err));
+    }
+  };
 
   const handleCheckUpdate = async () => {
     setChecking(true);
@@ -29,7 +135,7 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
     try {
       const update = await check();
       if (!update) {
-        setUpdateMessage('Pinfold güncel (v0.1.0).');
+        setUpdateMessage('Pinfold güncel (v0.2.0).');
         return;
       }
       setUpdateMessage(`Yeni sürüm bulundu: v${update.version}. Yedek alınıp indiriliyor…`);
@@ -47,7 +153,7 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
     <div className="fixed inset-0 z-40 flex justify-end bg-black/25 backdrop-blur-[1px]" onClick={onClose}>
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-80 flex-col border-l p-5"
+        className="flex h-full w-88 flex-col border-l p-5"
         style={{
           backgroundColor: 'var(--hub-surface)',
           borderColor: 'var(--hub-border)',
@@ -55,7 +161,7 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
           boxShadow: 'var(--shadow-popover)',
         }}
       >
-        <div className="flex items-center justify-between pb-4 border-b" style={{ borderColor: 'var(--hub-border)' }}>
+        <div className="flex items-center justify-between border-b pb-4" style={{ borderColor: 'var(--hub-border)' }}>
           <h2 className="text-[15px] font-semibold">Ayarlar</h2>
           <button
             type="button"
@@ -67,7 +173,7 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
           </button>
         </div>
 
-        <div className="mt-5 flex flex-1 flex-col gap-6 overflow-y-auto">
+        <div className="mt-5 flex flex-1 flex-col gap-6 overflow-y-auto pr-1">
           <section>
             <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
               Tema
@@ -124,7 +230,70 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
             </div>
           </section>
 
+          <section>
+            <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
+              Quick Capture Kısayolu
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setRecordingShortcut(true);
+                setShortcutFeedback(null);
+              }}
+              onKeyDown={(e) => void handleShortcutKeyDown(e)}
+              onBlur={() => setRecordingShortcut(false)}
+              className="mt-2 flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-colors"
+              style={{
+                borderColor: recordingShortcut ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
+                backgroundColor: 'var(--hub-sidebar)',
+                color: 'var(--hub-ink)',
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Keyboard size={14} style={{ color: 'var(--hub-accent)' }} />
+                <span>{recordingShortcut ? 'Tuş birleşimine bas…' : settings.quickCaptureShortcut}</span>
+              </span>
+              <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                {recordingShortcut ? 'Esc: iptal' : 'Değiştir'}
+              </span>
+            </button>
+            {shortcutFeedback && (
+              <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                {shortcutFeedback}
+              </p>
+            )}
+          </section>
+
           <section className="flex flex-col gap-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span className="text-[13px]" style={{ color: 'var(--hub-ink)' }}>
+                Sistemle birlikte tepside başlat
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.launchOnStartup}
+                onChange={(e) => void handleToggleAutostart(e.target.checked)}
+                className="h-4 w-4 accent-[var(--hub-accent)]"
+              />
+            </label>
+            {!settings.launchOnStartup && (
+              <p className="-mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-accent)' }}>
+                Kapatıldığında yeniden başlatma sonrası Quick Capture ve hatırlatıcılar Pinfold elle açılana kadar çalışmaz.
+              </p>
+            )}
+
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span className="text-[13px]" style={{ color: 'var(--hub-ink)' }}>
+                Kapatınca sistem tepsisinde çalış
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.minimizeToTray}
+                onChange={(e) => void onUpdate({ minimizeToTray: e.target.checked })}
+                className="h-4 w-4 accent-[var(--hub-accent)]"
+              />
+            </label>
+
             <label className="flex cursor-pointer items-center justify-between gap-3">
               <span className="text-[13px]" style={{ color: 'var(--hub-ink)' }}>
                 Açılışta açık notları geri yükle
@@ -148,6 +317,45 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
                 className="h-4 w-4 accent-[var(--hub-accent)]"
               />
             </label>
+          </section>
+
+          <section className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
+            <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
+              Yerel Yedekleme
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleExportBackup()}
+                className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                  color: 'var(--hub-ink)',
+                }}
+              >
+                <Download size={13.5} />
+                <span>Yedek Al</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleImportBackup()}
+                className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                  color: 'var(--hub-ink)',
+                }}
+              >
+                <ArchiveRestore size={13.5} />
+                <span>Geri Yükle</span>
+              </button>
+            </div>
+            {backupMessage && (
+              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                {backupMessage}
+              </p>
+            )}
           </section>
 
           <section className="border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
@@ -174,7 +382,7 @@ export function SettingsDrawer({ settings, onUpdate, onClose }: SettingsDrawerPr
         </div>
 
         <footer className="border-t pt-3 text-[11.5px]" style={{ borderColor: 'var(--hub-border)', color: 'var(--hub-ink-subtle)' }}>
-          Pinfold v0.1.0 · Veriler yalnızca bu cihazda saklanır.
+          Pinfold v0.2.0 · Veriler yalnızca bu cihazda saklanır.
         </footer>
       </aside>
     </div>

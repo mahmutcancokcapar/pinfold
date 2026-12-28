@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import Highlight from '@tiptap/extension-highlight';
+import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import TaskItem from '@tiptap/extension-task-item';
@@ -9,6 +11,7 @@ import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
   Bold,
+  CheckCircle2,
   CheckSquare,
   Code,
   Highlighter,
@@ -17,10 +20,22 @@ import {
   Underline as UnderlineIcon,
 } from 'lucide-react';
 
+import { pinfoldApi } from '@/shared/api/pinfold';
+
+export interface RichEditorPayload {
+  contentJson: string;
+  contentText: string;
+  tasksCompleted: number;
+  tasksTotal: number;
+}
+
 interface RichNoteEditorProps {
+  noteId: string;
   initialJson: string;
   initialText: string;
-  onChange: (payload: { contentJson: string; contentText: string }) => void;
+  tasksCompleted: number;
+  tasksTotal: number;
+  onChange: (payload: RichEditorPayload) => void;
 }
 
 function parseInitialContent(json: string, fallbackText: string): JSONContent | string {
@@ -34,7 +49,44 @@ function parseInitialContent(json: string, fallbackText: string): JSONContent | 
   return fallbackText;
 }
 
-export function RichNoteEditor({ initialJson, initialText, onChange }: RichNoteEditorProps) {
+function countTaskItems(doc: JSONContent): { completed: number; total: number } {
+  let completed = 0;
+  let total = 0;
+
+  const visit = (node: JSONContent) => {
+    if (node.type === 'taskItem') {
+      total += 1;
+      if (node.attrs?.checked === true) {
+        completed += 1;
+      }
+    }
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) {
+        visit(child);
+      }
+    }
+  };
+
+  visit(doc);
+  return { completed, total };
+}
+
+async function uploadImageFile(noteId: string, file: File): Promise<string | null> {
+  if (!file.type.startsWith('image/')) return null;
+  const buffer = await file.arrayBuffer();
+  const bytes = Array.from(new Uint8Array(buffer));
+  const attachment = await pinfoldApi.saveAttachment(noteId, file.type, bytes);
+  return convertFileSrc(attachment.filePath);
+}
+
+export function RichNoteEditor({
+  noteId,
+  initialJson,
+  initialText,
+  tasksCompleted,
+  tasksTotal,
+  onChange,
+}: RichNoteEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -45,6 +97,9 @@ export function RichNoteEditor({ initialJson, initialText, onChange }: RichNoteE
       }),
       Underline,
       Highlight,
+      Image.configure({
+        allowBase64: false,
+      }),
       Link.configure({
         openOnClick: false,
         HTMLAttributes: { rel: 'noopener noreferrer' },
@@ -52,7 +107,7 @@ export function RichNoteEditor({ initialJson, initialText, onChange }: RichNoteE
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({
-        placeholder: 'Notunu buraya yaz… (# başlık, - liste, [] görev)',
+        placeholder: 'Notunu buraya yaz… (# başlık, - liste, [] görev, görsel yapıştır)',
       }),
     ],
     content: parseInitialContent(initialJson, initialText),
@@ -60,11 +115,46 @@ export function RichNoteEditor({ initialJson, initialText, onChange }: RichNoteE
       attributes: {
         class: 'pinfold-editor min-h-full px-4 py-2',
       },
+      handlePaste: (_view, event) => {
+        const items = event.clipboardData?.items;
+        if (!items) return false;
+        const imageItem = Array.from(items).find((item) => item.type.startsWith('image/'));
+        if (!imageItem) return false;
+        const file = imageItem.getAsFile();
+        if (!file) return false;
+
+        event.preventDefault();
+        void uploadImageFile(noteId, file).then((src) => {
+          if (src) {
+            editor?.chain().focus().setImage({ src }).run();
+          }
+        });
+        return true;
+      },
+      handleDrop: (_view, event) => {
+        const files = event.dataTransfer?.files;
+        if (!files || files.length === 0) return false;
+        const imageFile = Array.from(files).find((f) => f.type.startsWith('image/'));
+        if (!imageFile) return false;
+
+        event.preventDefault();
+        void uploadImageFile(noteId, imageFile).then((src) => {
+          if (src) {
+            editor?.chain().focus().setImage({ src }).run();
+          }
+        });
+        return true;
+      },
     },
     onUpdate: ({ editor: instance }) => {
-      const contentJson = JSON.stringify(instance.getJSON());
-      const contentText = instance.getText({ blockSeparator: '\n' });
-      onChangeRef.current({ contentJson, contentText });
+      const doc = instance.getJSON();
+      const { completed, total } = countTaskItems(doc);
+      onChangeRef.current({
+        contentJson: JSON.stringify(doc),
+        contentText: instance.getText({ blockSeparator: '\n' }),
+        tasksCompleted: completed,
+        tasksTotal: total,
+      });
     },
   });
 
@@ -123,36 +213,56 @@ export function RichNoteEditor({ initialJson, initialText, onChange }: RichNoteE
     },
   ];
 
+  const allDone = tasksTotal > 0 && tasksCompleted === tasksTotal;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <EditorContent editor={editor} className="h-full" />
       </div>
       <div
-        className="flex items-center gap-0.5 border-t px-2.5 py-1.5"
+        className="flex items-center justify-between gap-2 border-t px-2.5 py-1.5"
         style={{ borderColor: 'var(--note-border)' }}
       >
-        {tools.map((tool) => {
-          const Icon = tool.icon;
-          return (
-            <button
-              key={tool.label}
-              type="button"
-              title={tool.label}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                tool.run();
-              }}
-              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
-              style={{
-                backgroundColor: tool.active ? 'rgba(128, 120, 108, 0.18)' : 'transparent',
-                color: tool.active ? 'var(--note-accent)' : 'var(--note-muted)',
-              }}
-            >
-              <Icon size={14} strokeWidth={2} />
-            </button>
-          );
-        })}
+        <div className="flex items-center gap-0.5">
+          {tools.map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <button
+                key={tool.label}
+                type="button"
+                title={tool.label}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  tool.run();
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+                style={{
+                  backgroundColor: tool.active ? 'rgba(128, 120, 108, 0.18)' : 'transparent',
+                  color: tool.active ? 'var(--note-accent)' : 'var(--note-muted)',
+                }}
+              >
+                <Icon size={14} strokeWidth={2} />
+              </button>
+            );
+          })}
+        </div>
+
+        {tasksTotal > 0 && (
+          <span
+            title="Tamamlanan görevler"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{
+              backgroundColor: allDone ? 'rgba(54, 111, 69, 0.16)' : 'rgba(128, 120, 108, 0.14)',
+              color: allDone ? '#366f45' : 'var(--note-muted)',
+            }}
+          >
+            <CheckCircle2 size={11.5} />
+            <span>
+              {tasksCompleted}/{tasksTotal}
+            </span>
+          </span>
+        )}
       </div>
     </div>
   );
