@@ -154,6 +154,7 @@ pub fn run() {
             commands::get_pending_screenshot,
             commands::commit_screenshot_note,
             commands::cancel_screenshot_overlay,
+            commands::open_image_viewer,
             commands::set_launch_on_startup,
             commands::list_revisions,
             commands::restore_revision,

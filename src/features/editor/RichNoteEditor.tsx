@@ -18,6 +18,7 @@ import {
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
+  ArrowsOutSimple,
   CheckCircle,
   CheckSquare,
   Code,
@@ -98,25 +99,44 @@ function NoteImageView({ node, selected, deleteNode }: NodeViewProps) {
         src={src}
         alt={alt}
         draggable={false}
-        className="block max-w-full rounded-md border transition-all"
+        onDoubleClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void pinfoldApi.openImageViewer(src);
+        }}
+        className="block max-w-full cursor-zoom-in rounded-md border transition-all"
         style={{
           margin: 0,
           borderColor: selected ? 'var(--note-accent)' : 'var(--note-border)',
           boxShadow: selected ? '0 0 0 2px var(--note-accent)' : 'none',
         }}
       />
-      <button
-        type="button"
-        title="Görseli Sil"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          deleteNode();
-        }}
-        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
-      >
-        <X size={13} weight="bold" />
-      </button>
+      <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <button
+          type="button"
+          title="Tam Ekran Görüntüle"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void pinfoldApi.openImageViewer(src);
+          }}
+          className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white hover:bg-black/90"
+        >
+          <ArrowsOutSimple size={13} weight="bold" />
+        </button>
+        <button
+          type="button"
+          title="Görseli Sil"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            deleteNode();
+          }}
+          className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white hover:bg-red-600"
+        >
+          <X size={13} weight="bold" />
+        </button>
+      </div>
     </NodeViewWrapper>
   );
 }

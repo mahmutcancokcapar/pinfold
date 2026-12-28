@@ -11,6 +11,7 @@ use crate::session::SessionManager;
 pub const HUB_WINDOW_LABEL: &str = "hub";
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const SCREENSHOT_OVERLAY_LABEL: &str = "screenshot-overlay";
+pub const IMAGE_VIEWER_LABEL: &str = "image-viewer";
 pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
 const COLLAPSED_HEIGHT: f64 = 40.0;
 
@@ -504,6 +505,46 @@ pub fn close_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
     if let Some(window) = app.get_webview_window(SCREENSHOT_OVERLAY_LABEL) {
         let _ = window.close();
     }
+    Ok(())
+}
+
+pub fn open_image_viewer_window(app: &AppHandle, src: &str) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(IMAGE_VIEWER_LABEL) {
+        let _ = existing.close();
+    }
+
+    let monitors = collect_monitor_rects(app);
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    });
+
+    let encoded: String = src
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{:02X}", b),
+        })
+        .collect();
+
+    let url = WebviewUrl::App(format!("image-viewer.html?src={}", encoded).into());
+    let window = WebviewWindowBuilder::new(app, IMAGE_VIEWER_LABEL, url)
+        .title("Pinfold Görsel Önizleme")
+        .position(primary.x as f64, primary.y as f64)
+        .inner_size(primary.width as f64, primary.height as f64)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .build()
+        .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    let _ = window.set_focus();
     Ok(())
 }
 

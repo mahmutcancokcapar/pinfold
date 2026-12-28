@@ -530,6 +530,11 @@ pub fn cancel_screenshot_overlay(
 }
 
 #[tauri::command]
+pub async fn open_image_viewer(app: AppHandle, src: String) -> AppResult<()> {
+    windows::open_image_viewer_window(&app, &src)
+}
+
+#[tauri::command]
 pub fn set_launch_on_startup(
     app: AppHandle,
     sessions: State<'_, SessionManager>,

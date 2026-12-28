@@ -85,6 +85,7 @@ export const pinfoldApi = {
   commitScreenshotNote: (pngBytes: number[]) =>
     invoke<Note>('commit_screenshot_note', { pngBytes }),
   cancelScreenshotOverlay: () => invoke<void>('cancel_screenshot_overlay'),
+  openImageViewer: (src: string) => invoke<void>('open_image_viewer', { src }),
   setLaunchOnStartup: (enabled: boolean) =>
     invoke<AppSettings>('set_launch_on_startup', { enabled }),
   listRevisions: (noteId: string) => invoke<NoteRevision[]>('list_revisions', { noteId }),
