@@ -18,6 +18,10 @@ const MIGRATIONS: &[Migration] = &[
         version: 2,
         sql: include_str!("../../migrations/0002_v02_features.sql"),
     },
+    Migration {
+        version: 3,
+        sql: include_str!("../../migrations/0003_v03_features.sql"),
+    },
 ];
 
 impl Database {

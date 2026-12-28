@@ -7,9 +7,10 @@ use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
     sanitize_color, AppSettings, CreateNoteInput, EditorMode, ListNotesFilter, Note, NoteView,
-    NoteWindowState, UpdateNoteInput, UpdateSettingsInput, UpdateWindowStateInput,
+    NoteWindowState, PinSetupResult, UpdateNoteInput, UpdateSettingsInput, UpdateWindowStateInput,
 };
 use crate::domain::turkish::{build_fts_query, normalize_turkish};
+use crate::security;
 
 const SELECT_NOTE_COLUMNS: &str = "
     n.id, n.title, n.content_json, n.content_text, n.editor_mode, n.color,
@@ -137,8 +138,8 @@ impl Database {
             tx.execute(
                 "INSERT INTO note_windows (
                     note_id, is_open, width, height, always_on_top, opacity, is_collapsed
-                ) VALUES (?1, ?2, 340, 380, 0, 1.0, 0)",
-                params![id, is_open],
+                ) VALUES (?1, ?2, 340, 380, 0, ?3, 0)",
+                params![id, is_open, settings.default_opacity.clamp(0.45, 1.0)],
             )?;
             sync_fts_entry(&tx, &id, &title, &content_text, false, None)?;
             tx.commit()?;
@@ -386,9 +387,9 @@ impl Database {
             let x = input.x.or(w.x);
             let y = input.y.or(w.y);
             let width = input.width.unwrap_or(w.width).clamp(240, 1400);
-            let height = input.height.unwrap_or(w.height).clamp(180, 1200);
+            let height = input.height.unwrap_or(w.height).clamp(36, 1200);
             let always_on_top = input.always_on_top.unwrap_or(w.always_on_top);
-            let opacity = input.opacity.unwrap_or(w.opacity).clamp(0.35, 1.0);
+            let opacity = input.opacity.unwrap_or(w.opacity).clamp(0.45, 1.0);
             let is_collapsed = input.is_collapsed.unwrap_or(w.is_collapsed);
             let expanded_height = input.expanded_height.or(w.expanded_height);
 
@@ -477,6 +478,22 @@ impl Database {
                     "minimize_to_tray" => {
                         settings.minimize_to_tray = value == "true";
                     }
+                    "pin_hash" if !value.trim().is_empty() => {
+                        settings.has_pin = true;
+                    }
+                    "auto_lock_minutes" => {
+                        if let Ok(mins) = value.parse::<i32>() {
+                            settings.auto_lock_minutes = mins.clamp(1, 60);
+                        }
+                    }
+                    "default_opacity" => {
+                        if let Ok(op) = value.parse::<f64>() {
+                            settings.default_opacity = op.clamp(0.45, 1.0);
+                        }
+                    }
+                    "reminder_sound_enabled" => {
+                        settings.reminder_sound_enabled = value == "true";
+                    }
                     _ => {}
                 }
             }
@@ -535,10 +552,124 @@ impl Database {
                     params![if tray { "true" } else { "false" }],
                 )?;
             }
+            if let Some(mins) = input.auto_lock_minutes {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('auto_lock_minutes', ?1)",
+                    params![mins.clamp(1, 60).to_string()],
+                )?;
+            }
+            if let Some(opacity) = input.default_opacity {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('default_opacity', ?1)",
+                    params![format!("{:.2}", opacity.clamp(0.45, 1.0))],
+                )?;
+            }
+            if let Some(sound) = input.reminder_sound_enabled {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('reminder_sound_enabled', ?1)",
+                    params![if sound { "true" } else { "false" }],
+                )?;
+            }
             tx.commit()?;
             Ok(())
         })?;
         self.get_settings()
+    }
+
+    pub fn setup_pin(&self, pin: &str) -> AppResult<PinSetupResult> {
+        security::validate_pin(pin)?;
+        let pin_hash = security::hash_secret(pin)?;
+        let recovery_code = security::generate_recovery_code();
+        let recovery_hash = security::hash_secret(&recovery_code)?;
+
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('pin_hash', ?1)",
+                params![pin_hash],
+            )?;
+            tx.execute(
+                "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('recovery_code_hash', ?1)",
+                params![recovery_hash],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })?;
+
+        Ok(PinSetupResult { recovery_code })
+    }
+
+    pub fn verify_pin(&self, pin: &str) -> AppResult<bool> {
+        self.with_conn(|conn| {
+            let stored: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key = 'pin_hash'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            Ok(stored.is_some_and(|hash| security::verify_secret(pin, &hash)))
+        })
+    }
+
+    pub fn change_pin(&self, current_pin: &str, new_pin: &str) -> AppResult<PinSetupResult> {
+        if !self.verify_pin(current_pin)? {
+            return Err(PinfoldError::Security("Mevcut PIN hatalı.".to_string()));
+        }
+        self.setup_pin(new_pin)
+    }
+
+    pub fn reset_pin_with_recovery(
+        &self,
+        recovery_code: &str,
+        new_pin: &str,
+    ) -> AppResult<PinSetupResult> {
+        let valid = self.with_conn(|conn| {
+            let stored: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key = 'recovery_code_hash'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            Ok(stored.is_some_and(|hash| {
+                security::verify_secret(&recovery_code.to_ascii_uppercase(), &hash)
+            }))
+        })?;
+
+        if !valid {
+            return Err(PinfoldError::Security("Kurtarma kodu geçersiz.".to_string()));
+        }
+        self.setup_pin(new_pin)
+    }
+
+    pub fn set_note_locked(&self, note_id: &str, locked: bool) -> AppResult<Note> {
+        let settings = self.get_settings()?;
+        if locked && !settings.has_pin {
+            return Err(PinfoldError::Security(
+                "Not kilitlemek için önce Ayarlar'dan bir PIN oluşturmalısın.".to_string(),
+            ));
+        }
+
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, note_id)?;
+            let now = Utc::now().to_rfc3339();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE notes SET is_locked = ?1, updated_at = ?2 WHERE id = ?3",
+                params![i64::from(locked), now, note_id],
+            )?;
+            sync_fts_entry(
+                &tx,
+                note_id,
+                &existing.title,
+                &existing.content_text,
+                locked,
+                existing.deleted_at.as_deref(),
+            )?;
+            tx.commit()?;
+            fetch_note_by_id(conn, note_id)
+        })
     }
 }
 

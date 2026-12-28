@@ -1,13 +1,17 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
+import { BellRing, Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
 
 interface HubTitlebarProps {
+  missedCount: number;
+  onOpenMissedReminders: () => void;
   onOpenQuickCapture: () => void;
   onGatherWindows: () => void;
   onOpenSettings: () => void;
 }
 
 export function HubTitlebar({
+  missedCount,
+  onOpenMissedReminders,
   onOpenQuickCapture,
   onGatherWindows,
   onOpenSettings,
@@ -43,6 +47,22 @@ export function HubTitlebar({
       </div>
 
       <div className="flex items-center gap-1">
+        {missedCount > 0 && (
+          <button
+            type="button"
+            title="Kaçırılan Hatırlatıcılar"
+            onClick={onOpenMissedReminders}
+            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: 'var(--hub-accent-soft)',
+              color: 'var(--hub-accent)',
+            }}
+          >
+            <BellRing size={13.5} />
+            <span>{missedCount}</span>
+          </button>
+        )}
+
         <button
           type="button"
           title="Hızlı Not (Quick Capture)"

@@ -9,10 +9,14 @@ import type {
   ListNotesFilter,
   Note,
   NoteAttachment,
+  NoteReminder,
   NoteRevision,
+  PinSetupResult,
+  ReminderWithNote,
   TagSummary,
   UpdateNoteInput,
   UpdateSettingsInput,
+  UpsertReminderInput,
 } from '@/shared/types/note';
 
 export const pinfoldApi = {
@@ -30,6 +34,29 @@ export const pinfoldApi = {
   closeNoteWindow: (id: string) => invoke<void>('close_note_window', { id }),
   setNoteAlwaysOnTop: (id: string, alwaysOnTop: boolean) =>
     invoke<Note>('set_note_always_on_top', { id, alwaysOnTop }),
+  setNoteOpacity: (id: string, opacity: number) =>
+    invoke<Note>('set_note_opacity', { id, opacity }),
+  setNoteCollapsed: (id: string, collapsed: boolean) =>
+    invoke<Note>('set_note_collapsed', { id, collapsed }),
+  setupPin: (pin: string) => invoke<PinSetupResult>('setup_pin', { pin }),
+  verifyPin: (pin: string) => invoke<boolean>('verify_pin', { pin }),
+  changePin: (currentPin: string, newPin: string) =>
+    invoke<PinSetupResult>('change_pin', { currentPin, newPin }),
+  resetPinWithRecovery: (recoveryCode: string, newPin: string) =>
+    invoke<PinSetupResult>('reset_pin_with_recovery', { recoveryCode, newPin }),
+  setNoteLocked: (id: string, locked: boolean) =>
+    invoke<Note>('set_note_locked', { id, locked }),
+  upsertReminder: (input: UpsertReminderInput) =>
+    invoke<NoteReminder>('upsert_reminder', { input }),
+  getActiveReminder: (noteId: string) =>
+    invoke<NoteReminder | null>('get_active_reminder', { noteId }),
+  listMissedReminders: () => invoke<ReminderWithNote[]>('list_missed_reminders'),
+  snoozeReminder: (reminderId: string, minutes: number) =>
+    invoke<NoteReminder>('snooze_reminder', { reminderId, minutes }),
+  completeReminder: (reminderId: string) =>
+    invoke<NoteReminder>('complete_reminder', { reminderId }),
+  dismissReminder: (reminderId: string) =>
+    invoke<NoteReminder>('dismiss_reminder', { reminderId }),
   focusHub: () => invoke<void>('focus_hub'),
   gatherNoteWindows: () => invoke<number>('gather_note_windows'),
   openQuickCapture: () => invoke<void>('open_quick_capture'),
@@ -64,4 +91,10 @@ export const pinfoldApi = {
 
   onSettingsChanged: (handler: (settings: AppSettings) => void): Promise<UnlistenFn> =>
     listen<AppSettings>('pinfold:settings-changed', (event) => handler(event.payload)),
+
+  onReminderFired: (handler: (item: ReminderWithNote) => void): Promise<UnlistenFn> =>
+    listen<ReminderWithNote>('pinfold:reminder-fired', (event) => handler(event.payload)),
+
+  onMissedReminders: (handler: (items: ReminderWithNote[]) => void): Promise<UnlistenFn> =>
+    listen<ReminderWithNote[]>('pinfold:missed-reminders', (event) => handler(event.payload)),
 };

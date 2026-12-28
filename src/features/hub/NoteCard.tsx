@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   Hash,
+  Lock,
   Pin,
   RotateCcw,
   Trash2,
@@ -53,14 +54,16 @@ export function NoteCard({
   onRestore,
   onDeleteForever,
 }: NoteCardProps) {
-  const titleText = note.title.trim() || 'Başlıksız not';
-  const bodyPreview = note.contentText.trim() || 'İçerik yok';
+  const titleText = note.isLocked ? 'Kilitli not' : note.title.trim() || 'Başlıksız not';
+  const bodyPreview = note.isLocked
+    ? 'İçeriği görüntülemek için notu açıp PIN gir.'
+    : note.contentText.trim() || 'İçerik yok';
   const isTrash = view === 'trash';
   const isArchived = view === 'archived';
   const allTasksDone = note.tasksTotal > 0 && note.tasksCompleted === note.tasksTotal;
 
   const taskBadge =
-    note.tasksTotal > 0 ? (
+    !note.isLocked && note.tasksTotal > 0 ? (
       <span
         className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold"
         style={{
@@ -91,15 +94,17 @@ export function NoteCard({
           >
             <ExternalLink size={13.5} />
           </button>
-          <button
-            type="button"
-            title="Dışa Aktar (.md / .txt / .html)"
-            onClick={() => onExport(note)}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            <Download size={13.5} />
-          </button>
+          {!note.isLocked && (
+            <button
+              type="button"
+              title="Dışa Aktar (.md / .txt / .html)"
+              onClick={() => onExport(note)}
+              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
+              style={{ color: 'var(--note-muted)' }}
+            >
+              <Download size={13.5} />
+            </button>
+          )}
           <button
             type="button"
             title={note.isPinned ? 'Sabitlemeyi Kaldır' : 'Üste Sabitle'}
@@ -229,6 +234,7 @@ export function NoteCard({
       <div className="min-h-0 flex-1 overflow-hidden">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
+            {note.isLocked && <Lock size={12.5} className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             {note.isPinned && <Pin size={12} className="shrink-0 rotate-45" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14.5px] font-semibold tracking-tight">{titleText}</h3>
           </div>
@@ -253,7 +259,7 @@ export function NoteCard({
           {bodyPreview}
         </p>
 
-        {note.tags.length > 0 && (
+        {!note.isLocked && note.tags.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {note.tags.slice(0, 3).map((tag) => (
               <span

@@ -2,6 +2,8 @@ mod backup;
 mod commands;
 mod db;
 mod domain;
+mod scheduler;
+mod security;
 mod shortcuts;
 mod tray;
 mod updater;
@@ -22,6 +24,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -55,6 +58,7 @@ pub fn run() {
             }
 
             windows::restore_open_notes(app.handle(), &db_state);
+            scheduler::start_reminder_scheduler(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -71,6 +75,19 @@ pub fn run() {
             commands::open_note_window,
             commands::close_note_window,
             commands::set_note_always_on_top,
+            commands::set_note_opacity,
+            commands::set_note_collapsed,
+            commands::setup_pin,
+            commands::verify_pin,
+            commands::change_pin,
+            commands::reset_pin_with_recovery,
+            commands::set_note_locked,
+            commands::upsert_reminder,
+            commands::get_active_reminder,
+            commands::list_missed_reminders,
+            commands::snooze_reminder,
+            commands::complete_reminder,
+            commands::dismiss_reminder,
             commands::focus_hub,
             commands::gather_note_windows,
             commands::open_quick_capture,

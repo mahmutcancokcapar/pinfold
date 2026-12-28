@@ -17,6 +17,8 @@ pub enum PinfoldError {
     Shortcut(String),
     #[error("Yedekleme hatası: {0}")]
     Backup(String),
+    #[error("Güvenlik hatası: {0}")]
+    Security(String),
     #[error("İç durum kilidi alınamadı")]
     LockPoisoned,
 }

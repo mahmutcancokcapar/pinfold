@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
-import { ArchiveRestore, Download, Keyboard, RefreshCw, X } from 'lucide-react';
+import { ArchiveRestore, Download, Keyboard, Lock, RefreshCw, X } from 'lucide-react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
@@ -20,6 +20,8 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'light', label: 'Açık' },
   { value: 'dark', label: 'Koyu' },
 ];
+
+const AUTO_LOCK_OPTIONS = [1, 5, 15, 30];
 
 function formatShortcutEvent(event: KeyboardEvent<HTMLButtonElement>): string | null {
   const key = event.key;
@@ -56,6 +58,12 @@ export function SettingsDrawer({
 }: SettingsDrawerProps) {
   const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
+  const [pinMode, setPinMode] = useState<'idle' | 'setup' | 'change' | 'recover'>('idle');
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [recoveryInput, setRecoveryInput] = useState('');
+  const [generatedRecovery, setGeneratedRecovery] = useState<string | null>(null);
+  const [pinFeedback, setPinFeedback] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -80,9 +88,7 @@ export function SettingsDrawer({
       onSettingsReplaced(updated);
       setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
     } catch (err: unknown) {
-      setShortcutFeedback(
-        `${String(err)} Başka bir tuş birleşimi seçebilirsin.`,
-      );
+      setShortcutFeedback(`${String(err)} Başka bir tuş birleşimi seçebilirsin.`);
     }
   };
 
@@ -92,6 +98,29 @@ export function SettingsDrawer({
       onSettingsReplaced(updated);
     } catch {
       await onUpdate({ launchOnStartup: enabled });
+    }
+  };
+
+  const handlePinSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPinFeedback(null);
+    try {
+      let result;
+      if (pinMode === 'setup') {
+        result = await pinfoldApi.setupPin(newPin);
+      } else if (pinMode === 'change') {
+        result = await pinfoldApi.changePin(currentPin, newPin);
+      } else {
+        result = await pinfoldApi.resetPinWithRecovery(recoveryInput, newPin);
+      }
+      setGeneratedRecovery(result.recoveryCode);
+      setCurrentPin('');
+      setNewPin('');
+      setRecoveryInput('');
+      setPinMode('idle');
+      setPinFeedback('PIN kaydedildi. Aşağıdaki kurtarma kodunu güvenli bir yere not al.');
+    } catch (err: unknown) {
+      setPinFeedback(String(err));
     }
   };
 
@@ -135,7 +164,7 @@ export function SettingsDrawer({
     try {
       const update = await check();
       if (!update) {
-        setUpdateMessage('Pinfold güncel (v0.2.0).');
+        setUpdateMessage('Pinfold güncel (v0.3.0).');
         return;
       }
       setUpdateMessage(`Yeni sürüm bulundu: v${update.version}. Yedek alınıp indiriliyor…`);
@@ -153,7 +182,7 @@ export function SettingsDrawer({
     <div className="fixed inset-0 z-40 flex justify-end bg-black/25 backdrop-blur-[1px]" onClick={onClose}>
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-88 flex-col border-l p-5"
+        className="flex h-full w-92 flex-col border-l p-5"
         style={{
           backgroundColor: 'var(--hub-surface)',
           borderColor: 'var(--hub-border)',
@@ -205,7 +234,7 @@ export function SettingsDrawer({
 
           <section>
             <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
-              Varsayılan Not Rengi
+              Varsayılan Not Rengi ve Opaklık
             </label>
             <div className="mt-2.5 flex items-center gap-2">
               {NOTE_PALETTE.map((item) => {
@@ -228,6 +257,19 @@ export function SettingsDrawer({
                 );
               })}
             </div>
+            <div className="mt-3 flex items-center justify-between text-xs">
+              <span style={{ color: 'var(--hub-ink-muted)' }}>Varsayılan opaklık</span>
+              <span className="font-medium">%{Math.round(settings.defaultOpacity * 100)}</span>
+            </div>
+            <input
+              type="range"
+              min={45}
+              max={100}
+              step={5}
+              value={Math.round(settings.defaultOpacity * 100)}
+              onChange={(e) => void onUpdate({ defaultOpacity: Number(e.target.value) / 100 })}
+              className="mt-1 w-full accent-[var(--hub-accent)]"
+            />
           </section>
 
           <section>
@@ -264,7 +306,151 @@ export function SettingsDrawer({
             )}
           </section>
 
-          <section className="flex flex-col gap-3">
+          <section className="flex flex-col gap-2.5 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
+                <Lock size={12.5} />
+                <span>PIN Kilidi</span>
+              </label>
+              <span className="text-[11px]" style={{ color: settings.hasPin ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }}>
+                {settings.hasPin ? 'Aktif' : 'Ayarlanmadı'}
+              </span>
+            </div>
+
+            {pinMode === 'idle' ? (
+              <div className="flex flex-wrap gap-2">
+                {!settings.hasPin ? (
+                  <button
+                    type="button"
+                    onClick={() => setPinMode('setup')}
+                    className="rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+                    style={{ backgroundColor: 'var(--hub-accent)' }}
+                  >
+                    PIN Oluştur
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setPinMode('change')}
+                      className="rounded-xl border px-3 py-1.5 text-xs font-medium"
+                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+                    >
+                      PIN Değiştir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPinMode('recover')}
+                      className="rounded-xl border px-3 py-1.5 text-xs font-medium"
+                      style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+                    >
+                      Kurtarma Koduyla Sıfırla
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={(e) => void handlePinSubmit(e)} className="flex flex-col gap-2">
+                {pinMode === 'change' && (
+                  <input
+                    type="password"
+                    value={currentPin}
+                    onChange={(e) => setCurrentPin(e.target.value)}
+                    placeholder="Mevcut PIN"
+                    className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                    style={{ borderColor: 'var(--hub-border-strong)' }}
+                  />
+                )}
+                {pinMode === 'recover' && (
+                  <input
+                    type="text"
+                    value={recoveryInput}
+                    onChange={(e) => setRecoveryInput(e.target.value)}
+                    placeholder="Kurtarma kodu (PF-XXXX-XXXX-XXXX)"
+                    className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs uppercase outline-none select-text"
+                    style={{ borderColor: 'var(--hub-border-strong)' }}
+                  />
+                )}
+                <input
+                  type="password"
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value)}
+                  placeholder="Yeni PIN (4–12 karakter)"
+                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  style={{ borderColor: 'var(--hub-border-strong)' }}
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                    style={{ backgroundColor: 'var(--hub-accent)' }}
+                  >
+                    Kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPinMode('idle')}
+                    className="rounded-lg px-2.5 py-1.5 text-xs"
+                    style={{ color: 'var(--hub-ink-muted)' }}
+                  >
+                    İptal
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {generatedRecovery && (
+              <div
+                className="rounded-xl border p-2.5 text-xs"
+                style={{ backgroundColor: 'var(--hub-accent-soft)', borderColor: 'var(--hub-border)' }}
+              >
+                <div className="text-[11px] font-medium">Tek seferlik kurtarma kodun:</div>
+                <div className="mt-1 font-mono text-sm font-bold tracking-wider select-text">
+                  {generatedRecovery}
+                </div>
+              </div>
+            )}
+
+            {pinFeedback && (
+              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                {pinFeedback}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between text-xs">
+              <span style={{ color: 'var(--hub-ink-muted)' }}>Otomatik kilitleme süresi</span>
+              <select
+                value={settings.autoLockMinutes}
+                onChange={(e) => void onUpdate({ autoLockMinutes: Number(e.target.value) })}
+                className="rounded-lg border px-2 py-1 text-xs outline-none"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                  color: 'var(--hub-ink)',
+                }}
+              >
+                {AUTO_LOCK_OPTIONS.map((mins) => (
+                  <option key={mins} value={mins}>
+                    {mins} dakika
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span className="text-[13px]" style={{ color: 'var(--hub-ink)' }}>
+                Hatırlatıcılarda uyarı sesi çal
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.reminderSoundEnabled}
+                onChange={(e) => void onUpdate({ reminderSoundEnabled: e.target.checked })}
+                className="h-4 w-4 accent-[var(--hub-accent)]"
+              />
+            </label>
+
             <label className="flex cursor-pointer items-center justify-between gap-3">
               <span className="text-[13px]" style={{ color: 'var(--hub-ink)' }}>
                 Sistemle birlikte tepside başlat
@@ -382,7 +568,7 @@ export function SettingsDrawer({
         </div>
 
         <footer className="border-t pt-3 text-[11.5px]" style={{ borderColor: 'var(--hub-border)', color: 'var(--hub-ink-subtle)' }}>
-          Pinfold v0.2.0 · Veriler yalnızca bu cihazda saklanır.
+          Pinfold v0.3.0 · Veriler yalnızca bu cihazda saklanır.
         </footer>
       </aside>
     </div>

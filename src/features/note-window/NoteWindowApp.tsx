@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Bell,
+  BellRing,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Droplets,
   FileCode2,
   History,
   LayoutGrid,
+  Lock,
+  LockOpen,
   Palette,
   Pin,
   Plus,
@@ -13,13 +22,18 @@ import {
 import { PlainNoteEditor } from '@/features/editor/PlainNoteEditor';
 import { RichNoteEditor, type RichEditorPayload } from '@/features/editor/RichNoteEditor';
 import { ColorPickerPopover } from '@/features/note-window/ColorPickerPopover';
+import { OpacityPopover } from '@/features/note-window/OpacityPopover';
+import { PinLockScreen } from '@/features/note-window/PinLockScreen';
+import { ReminderPopover } from '@/features/note-window/ReminderPopover';
 import { RevisionDrawer } from '@/features/note-window/RevisionDrawer';
 import { TagBar } from '@/features/note-window/TagBar';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
-import type { EditorMode, Note, NoteColor } from '@/shared/types/note';
+import type { EditorMode, Note, NoteColor, NoteReminder } from '@/shared/types/note';
+import { playReminderChime } from '@/shared/utils/sound';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
+type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder';
 
 function getNoteIdFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -27,7 +41,7 @@ function getNoteIdFromUrl(): string | null {
 }
 
 export function NoteWindowApp() {
-  useAppSettings();
+  const { settings } = useAppSettings();
 
   const noteId = getNoteIdFromUrl();
   const [note, setNote] = useState<Note | null>(null);
@@ -38,13 +52,17 @@ export function NoteWindowApp() {
   const [tasksTotal, setTasksTotal] = useState(0);
   const [editorMode, setEditorMode] = useState<EditorMode>('rich');
   const [editorKey, setEditorKey] = useState(0);
-  const [showColors, setShowColors] = useState(false);
+  const [activePopover, setActivePopover] = useState<ActivePopover>('none');
   const [showHistory, setShowHistory] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [lockMessage, setLockMessage] = useState<string | null>(null);
+  const [activeReminder, setActiveReminder] = useState<NoteReminder | null>(null);
   const [windowFocused, setWindowFocused] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
+  const idleLockTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
   const latestDraftRef = useRef({
     title: '',
@@ -83,18 +101,18 @@ export function NoteWindowApp() {
     }
 
     let active = true;
-    pinfoldApi
-      .getNote(noteId)
-      .then((loaded) => {
+    Promise.all([pinfoldApi.getNote(noteId), pinfoldApi.getActiveReminder(noteId)])
+      .then(([loaded, reminder]) => {
         if (!active) return;
         hydrateFromNote(loaded);
+        setActiveReminder(reminder);
       })
       .catch((err: unknown) => {
         if (!active) return;
         setLoadError(String(err));
       });
 
-    const unlistenPromise = pinfoldApi.onNoteUpdated((updated) => {
+    const unlistenNote = pinfoldApi.onNoteUpdated((updated) => {
       if (!active || updated.id !== noteId) return;
       setNote(updated);
       if (!dirtyRef.current) {
@@ -102,9 +120,18 @@ export function NoteWindowApp() {
       }
     });
 
+    const unlistenReminder = pinfoldApi.onReminderFired((item) => {
+      if (!active || item.reminder.noteId !== noteId) return;
+      setActiveReminder(item.reminder);
+      if (item.reminder.soundEnabled) {
+        playReminderChime();
+      }
+    });
+
     return () => {
       active = false;
-      void unlistenPromise.then((fn) => fn());
+      void unlistenNote.then((fn) => fn());
+      void unlistenReminder.then((fn) => fn());
     };
   }, [noteId, hydrateFromNote]);
 
@@ -150,7 +177,7 @@ export function NoteWindowApp() {
     const handleFocus = () => setWindowFocused(true);
     const handleBlur = () => {
       setWindowFocused(false);
-      setShowColors(false);
+      setActivePopover('none');
       void flushSave();
     };
     const handleBeforeUnload = () => {
@@ -166,6 +193,38 @@ export function NoteWindowApp() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [flushSave]);
+
+  useEffect(() => {
+    if (!note?.isLocked || !unlocked) {
+      if (idleLockTimerRef.current !== null) {
+        window.clearTimeout(idleLockTimerRef.current);
+        idleLockTimerRef.current = null;
+      }
+      return;
+    }
+
+    const resetIdleTimer = () => {
+      if (idleLockTimerRef.current !== null) {
+        window.clearTimeout(idleLockTimerRef.current);
+      }
+      idleLockTimerRef.current = window.setTimeout(() => {
+        void flushSave();
+        setUnlocked(false);
+        setShowHistory(false);
+      }, settings.autoLockMinutes * 60_000);
+    };
+
+    resetIdleTimer();
+    window.addEventListener('keydown', resetIdleTimer);
+    window.addEventListener('pointerdown', resetIdleTimer);
+    return () => {
+      if (idleLockTimerRef.current !== null) {
+        window.clearTimeout(idleLockTimerRef.current);
+      }
+      window.removeEventListener('keydown', resetIdleTimer);
+      window.removeEventListener('pointerdown', resetIdleTimer);
+    };
+  }, [note?.isLocked, unlocked, settings.autoLockMinutes, flushSave]);
 
   const handleTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
@@ -216,8 +275,21 @@ export function NoteWindowApp() {
 
   const handleColorSelect = async (color: NoteColor) => {
     if (!noteId) return;
-    setShowColors(false);
+    setActivePopover('none');
     const updated = await pinfoldApi.updateNote({ id: noteId, color });
+    setNote(updated);
+  };
+
+  const handleOpacityChange = async (opacity: number) => {
+    if (!noteId) return;
+    const updated = await pinfoldApi.setNoteOpacity(noteId, opacity);
+    setNote(updated);
+  };
+
+  const handleToggleCollapsed = async () => {
+    if (!note) return;
+    setActivePopover('none');
+    const updated = await pinfoldApi.setNoteCollapsed(note.id, !note.window.isCollapsed);
     setNote(updated);
   };
 
@@ -225,6 +297,23 @@ export function NoteWindowApp() {
     if (!note) return;
     const updated = await pinfoldApi.setNoteAlwaysOnTop(note.id, !note.window.alwaysOnTop);
     setNote(updated);
+  };
+
+  const handleToggleLock = async () => {
+    if (!note) return;
+    setLockMessage(null);
+    try {
+      const nextLocked = !note.isLocked;
+      const updated = await pinfoldApi.setNoteLocked(note.id, nextLocked);
+      setNote(updated);
+      if (nextLocked) {
+        setUnlocked(false);
+        setShowHistory(false);
+      }
+    } catch (err: unknown) {
+      setLockMessage(String(err));
+      window.setTimeout(() => setLockMessage(null), 4000);
+    }
   };
 
   const handleCloseWindow = async () => {
@@ -245,6 +334,10 @@ export function NoteWindowApp() {
     await flushSave();
     const restored = await pinfoldApi.restoreRevision(noteId, revisionId);
     hydrateFromNote(restored, true);
+  };
+
+  const togglePopover = (target: ActivePopover) => {
+    setActivePopover((prev) => (prev === target ? 'none' : target));
   };
 
   useEffect(() => {
@@ -271,6 +364,9 @@ export function NoteWindowApp() {
   }
 
   const isAlwaysOnTop = note.window.alwaysOnTop;
+  const isCollapsed = note.window.isCollapsed;
+  const isContentHidden = note.isLocked && !unlocked;
+  const isReminderFiring = activeReminder?.status === 'fired' || activeReminder?.status === 'missed';
 
   return (
     <div
@@ -284,66 +380,140 @@ export function NoteWindowApp() {
     >
       <header
         data-tauri-drag-region
-        className="flex h-9 shrink-0 items-center justify-between px-2 transition-opacity duration-200"
+        onDoubleClick={() => void handleToggleCollapsed()}
+        className="flex h-10 shrink-0 items-center justify-between px-2 transition-opacity duration-200"
         style={{
           backgroundColor: 'var(--note-header)',
-          borderBottom: '1px solid var(--note-border)',
-          opacity: windowFocused ? 1 : 0.72,
+          borderBottom: isCollapsed ? 'none' : '1px solid var(--note-border)',
+          opacity: windowFocused ? 1 : 0.78,
         }}
       >
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            title="Yeni Not (Ctrl+N)"
-            onClick={() => void handleCreateNew()}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            <Plus size={15} />
-          </button>
-          <button
-            type="button"
-            title="Renk Değiştir"
-            onClick={() => setShowColors((prev) => !prev)}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            <Palette size={14} />
-          </button>
-          <button
-            type="button"
-            title="Sürüm Geçmişi"
-            onClick={() => {
-              void flushSave();
-              setShowHistory(true);
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            <History size={14} />
-          </button>
+          {!isCollapsed && (
+            <>
+              <button
+                type="button"
+                title="Yeni Not (Ctrl+N)"
+                onClick={() => void handleCreateNew()}
+                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ color: 'var(--note-muted)' }}
+              >
+                <Plus size={15} />
+              </button>
+              <button
+                type="button"
+                title="Renk Değiştir"
+                onClick={() => togglePopover('colors')}
+                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ color: 'var(--note-muted)' }}
+              >
+                <Palette size={14} />
+              </button>
+              <button
+                type="button"
+                title={`Opaklık (%${Math.round(note.window.opacity * 100)})`}
+                onClick={() => togglePopover('opacity')}
+                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{
+                  color: note.window.opacity < 0.99 ? 'var(--note-accent)' : 'var(--note-muted)',
+                }}
+              >
+                <Droplets size={14} />
+              </button>
+              <button
+                type="button"
+                title="Hatırlatıcı"
+                onClick={() => togglePopover('reminder')}
+                className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{
+                  color: activeReminder ? 'var(--note-accent)' : 'var(--note-muted)',
+                }}
+              >
+                {isReminderFiring ? <BellRing size={14} /> : <Bell size={14} />}
+              </button>
+              {!isContentHidden && (
+                <button
+                  type="button"
+                  title="Sürüm Geçmişi"
+                  onClick={() => {
+                    void flushSave();
+                    setActivePopover('none');
+                    setShowHistory(true);
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ color: 'var(--note-muted)' }}
+                >
+                  <History size={14} />
+                </button>
+              )}
+            </>
+          )}
         </div>
 
-        <div data-tauri-drag-region className="flex-1 text-center">
-          <span
-            data-tauri-drag-region
-            className="text-[11px] font-medium tracking-wide opacity-65"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            {saveStatus === 'saving' ? 'Kaydediliyor…' : saveStatus === 'saved' ? 'Kaydedildi' : ''}
-          </span>
+        <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1">
+          {isCollapsed ? (
+            <>
+              <span
+                data-tauri-drag-region
+                className="truncate text-xs font-semibold"
+                style={{ color: 'var(--note-ink)' }}
+              >
+                {isContentHidden ? 'Kilitli not' : title.trim() || 'Başlıksız not'}
+              </span>
+              {!isContentHidden && tasksTotal > 0 && (
+                <span
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                  style={{ backgroundColor: 'rgba(128, 120, 108, 0.16)', color: 'var(--note-accent)' }}
+                >
+                  <CheckCircle2 size={10} />
+                  {tasksCompleted}/{tasksTotal}
+                </span>
+              )}
+            </>
+          ) : (
+            <span
+              data-tauri-drag-region
+              className="text-[11px] font-medium tracking-wide opacity-65"
+              style={{ color: 'var(--note-muted)' }}
+            >
+              {saveStatus === 'saving' ? 'Kaydediliyor…' : saveStatus === 'saved' ? 'Kaydedildi' : ''}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-0.5">
+          {!isCollapsed && !isContentHidden && (
+            <button
+              type="button"
+              title={editorMode === 'rich' ? 'Düz Metin Moduna Geç' : 'Zengin Metin Moduna Geç'}
+              onClick={() => void handleToggleMode()}
+              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--note-muted)' }}
+            >
+              {editorMode === 'rich' ? <Type size={13} /> : <FileCode2 size={13} />}
+            </button>
+          )}
+
+          {!isCollapsed && (
+            <button
+              type="button"
+              title={note.isLocked ? 'Not Kilidini Kaldır' : 'Notu PIN ile Kilitle'}
+              onClick={() => void handleToggleLock()}
+              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: note.isLocked ? 'var(--note-accent)' : 'var(--note-muted)' }}
+            >
+              {note.isLocked ? <Lock size={13.5} /> : <LockOpen size={13.5} />}
+            </button>
+          )}
+
           <button
             type="button"
-            title={editorMode === 'rich' ? 'Düz Metin Moduna Geç' : 'Zengin Metin Moduna Geç'}
-            onClick={() => void handleToggleMode()}
-            className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            title={isCollapsed ? 'Notu Genişlet' : 'Başlığa Katla'}
+            onClick={() => void handleToggleCollapsed()}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
             style={{ color: 'var(--note-muted)' }}
           >
-            {editorMode === 'rich' ? <Type size={13} /> : <FileCode2 size={13} />}
-            <span>{editorMode === 'rich' ? 'Zengin' : 'Düz'}</span>
+            {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
           </button>
 
           <button
@@ -359,15 +529,17 @@ export function NoteWindowApp() {
             <Pin size={14} className={isAlwaysOnTop ? 'rotate-45 transition-transform' : 'transition-transform'} />
           </button>
 
-          <button
-            type="button"
-            title="Hub'a Dön"
-            onClick={() => void pinfoldApi.focusHub()}
-            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--note-muted)' }}
-          >
-            <LayoutGrid size={14} />
-          </button>
+          {!isCollapsed && (
+            <button
+              type="button"
+              title="Hub'a Dön"
+              onClick={() => void pinfoldApi.focusHub()}
+              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--note-muted)' }}
+            >
+              <LayoutGrid size={14} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -381,55 +553,157 @@ export function NoteWindowApp() {
         </div>
       </header>
 
-      {showColors && (
-        <div className="absolute top-10 left-2 z-30">
-          <ColorPickerPopover current={note.color} onSelect={(c) => void handleColorSelect(c)} />
-        </div>
-      )}
+      {!isCollapsed && (
+        <>
+          {activePopover === 'colors' && (
+            <div className="absolute top-11 left-2 z-30">
+              <ColorPickerPopover current={note.color} onSelect={(c) => void handleColorSelect(c)} />
+            </div>
+          )}
 
-      {showHistory && (
-        <RevisionDrawer
-          noteId={note.id}
-          onRestore={handleRestoreRevision}
-          onClose={() => setShowHistory(false)}
-        />
-      )}
+          {activePopover === 'opacity' && (
+            <div className="absolute top-11 left-10 z-30">
+              <OpacityPopover
+                value={note.window.opacity}
+                onChange={(op) => void handleOpacityChange(op)}
+              />
+            </div>
+          )}
 
-      <div className="px-4 pt-3 pb-1">
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
-          placeholder="Başlıksız not"
-          className="w-full bg-transparent text-[16px] font-semibold tracking-tight outline-none select-text placeholder:opacity-45"
-          style={{ color: 'var(--note-ink)' }}
-        />
-      </div>
+          {activePopover === 'reminder' && (
+            <div className="absolute top-11 left-12 z-30">
+              <ReminderPopover
+                activeReminder={activeReminder}
+                defaultSound={settings.reminderSoundEnabled}
+                onSave={async (remindAt, soundEnabled) => {
+                  const saved = await pinfoldApi.upsertReminder({
+                    noteId: note.id,
+                    remindAt,
+                    soundEnabled,
+                  });
+                  setActiveReminder(saved);
+                }}
+                onDismiss={async (reminderId) => {
+                  await pinfoldApi.dismissReminder(reminderId);
+                  setActiveReminder(null);
+                }}
+                onClose={() => setActivePopover('none')}
+              />
+            </div>
+          )}
 
-      <TagBar
-        tags={note.tags}
-        onAdd={async (tag) => {
-          const updated = await pinfoldApi.addTagToNote(note.id, tag);
-          setNote(updated);
-        }}
-        onRemove={async (tag) => {
-          const updated = await pinfoldApi.removeTagFromNote(note.id, tag);
-          setNote(updated);
-        }}
-      />
+          {lockMessage && (
+            <div
+              className="border-b px-3 py-1.5 text-[11.5px] font-medium"
+              style={{
+                backgroundColor: 'var(--hub-accent-soft)',
+                borderColor: 'var(--note-border)',
+                color: 'var(--note-ink)',
+              }}
+            >
+              {lockMessage}
+            </div>
+          )}
 
-      {editorMode === 'rich' ? (
-        <RichNoteEditor
-          key={`${note.id}-${editorKey}`}
-          noteId={note.id}
-          initialJson={contentJson}
-          initialText={contentText}
-          tasksCompleted={tasksCompleted}
-          tasksTotal={tasksTotal}
-          onChange={handleRichChange}
-        />
-      ) : (
-        <PlainNoteEditor value={contentText} onChange={handlePlainChange} />
+          {isReminderFiring && activeReminder && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-[11.5px]"
+              style={{
+                backgroundColor: 'rgba(184, 116, 42, 0.14)',
+                borderColor: 'var(--note-border)',
+              }}
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--note-accent)' }}>
+                <BellRing size={13} />
+                <span>Hatırlatma zamanı</span>
+              </span>
+              <div className="flex items-center gap-1">
+                {[10, 30, 60].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={async () => {
+                      const snoozed = await pinfoldApi.snoozeReminder(activeReminder.id, mins);
+                      setActiveReminder(snoozed);
+                    }}
+                    className="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium hover:bg-black/10 dark:hover:bg-white/15"
+                  >
+                    +{mins === 60 ? '1sa' : `${mins}dk`}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await pinfoldApi.completeReminder(activeReminder.id);
+                    setActiveReminder(null);
+                  }}
+                  className="inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-[10.5px] font-semibold text-white"
+                  style={{ backgroundColor: 'var(--note-accent)' }}
+                >
+                  <Check size={11} />
+                  <span>Tamamla</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isContentHidden ? (
+            <PinLockScreen
+              onVerify={async (pin) => {
+                const ok = await pinfoldApi.verifyPin(pin);
+                if (ok) setUnlocked(true);
+                return ok;
+              }}
+            />
+          ) : (
+            <>
+              {showHistory && (
+                <RevisionDrawer
+                  noteId={note.id}
+                  onRestore={handleRestoreRevision}
+                  onClose={() => setShowHistory(false)}
+                />
+              )}
+
+              <div className="px-4 pt-3 pb-1">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="Başlıksız not"
+                  className="w-full bg-transparent text-[16px] font-semibold tracking-tight outline-none select-text placeholder:opacity-45"
+                  style={{ color: 'var(--note-ink)' }}
+                />
+              </div>
+
+              <TagBar
+                tags={note.tags}
+                onAdd={async (tag) => {
+                  const updated = await pinfoldApi.addTagToNote(note.id, tag);
+                  setNote(updated);
+                }}
+                onRemove={async (tag) => {
+                  const updated = await pinfoldApi.removeTagFromNote(note.id, tag);
+                  setNote(updated);
+                }}
+              />
+
+              {editorMode === 'rich' ? (
+                <RichNoteEditor
+                  key={`${note.id}-${editorKey}`}
+                  noteId={note.id}
+                  initialJson={contentJson}
+                  initialText={contentText}
+                  tasksCompleted={tasksCompleted}
+                  tasksTotal={tasksTotal}
+                  onChange={handleRichChange}
+                />
+              ) : (
+                <PlainNoteEditor value={contentText} onChange={handlePlainChange} />
+              )}
+            </>
+          )}
+        </>
       )}
     </div>
   );

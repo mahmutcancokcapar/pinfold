@@ -10,6 +10,30 @@ use crate::domain::models::{Note, UpdateWindowStateInput};
 pub const HUB_WINDOW_LABEL: &str = "hub";
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
+const COLLAPSED_HEIGHT: f64 = 40.0;
+
+#[cfg(target_os = "windows")]
+fn apply_os_opacity(window: &tauri::WebviewWindow, opacity: f64) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetLayeredWindowAttributes, SetWindowLongW, GWL_EXSTYLE, LWA_ALPHA,
+        WS_EX_LAYERED,
+    };
+
+    if let Ok(hwnd) = window.hwnd() {
+        let raw = hwnd.0;
+        let alpha = (opacity.clamp(0.45, 1.0) * 255.0).round() as u8;
+        unsafe {
+            let style = GetWindowLongW(raw, GWL_EXSTYLE);
+            if (style & WS_EX_LAYERED as i32) == 0 {
+                SetWindowLongW(raw, GWL_EXSTYLE, style | WS_EX_LAYERED as i32);
+            }
+            SetLayeredWindowAttributes(raw, 0, alpha, LWA_ALPHA);
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_os_opacity(_window: &tauri::WebviewWindow, _opacity: f64) {}
 
 pub fn note_window_label(note_id: &str) -> String {
     format!("note-{}", note_id)
@@ -186,11 +210,22 @@ pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) ->
         note.title.trim()
     };
 
+    let initial_height = if note.window.is_collapsed {
+        COLLAPSED_HEIGHT
+    } else {
+        note.window.height as f64
+    };
+    let min_height = if note.window.is_collapsed {
+        COLLAPSED_HEIGHT
+    } else {
+        200.0
+    };
+
     let url = WebviewUrl::App(format!("note.html?id={}", note.id).into());
     let window = WebviewWindowBuilder::new(app, &label, url)
         .title(title)
-        .inner_size(note.window.width as f64, note.window.height as f64)
-        .min_inner_size(260.0, 200.0)
+        .inner_size(note.window.width as f64, initial_height)
+        .min_inner_size(260.0, min_height)
         .position(safe_x as f64, safe_y as f64)
         .decorations(false)
         .shadow(true)
@@ -198,6 +233,8 @@ pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) ->
         .always_on_top(note.window.always_on_top)
         .build()
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    apply_os_opacity(&window, note.window.opacity);
 
     let _ = db.update_window_state(UpdateWindowStateInput {
         note_id: note.id.clone(),
@@ -289,6 +326,67 @@ pub fn set_note_always_on_top(
     let updated = db.update_window_state(UpdateWindowStateInput {
         note_id: note_id.to_string(),
         always_on_top: Some(always_on_top),
+        ..Default::default()
+    })?;
+    let _ = app.emit(EVENT_NOTES_CHANGED, note_id);
+    Ok(updated)
+}
+
+pub fn set_note_opacity(
+    app: &AppHandle,
+    db: &Database,
+    note_id: &str,
+    opacity: f64,
+) -> AppResult<Note> {
+    let clamped = opacity.clamp(0.45, 1.0);
+    let label = note_window_label(note_id);
+    if let Some(window) = app.get_webview_window(&label) {
+        apply_os_opacity(&window, clamped);
+    }
+    let updated = db.update_window_state(UpdateWindowStateInput {
+        note_id: note_id.to_string(),
+        opacity: Some(clamped),
+        ..Default::default()
+    })?;
+    let _ = app.emit(EVENT_NOTES_CHANGED, note_id);
+    Ok(updated)
+}
+
+pub fn set_note_collapsed(
+    app: &AppHandle,
+    db: &Database,
+    note_id: &str,
+    collapsed: bool,
+) -> AppResult<Note> {
+    let current = db.get_note(note_id)?;
+    let label = note_window_label(note_id);
+
+    let (next_height, next_expanded) = if collapsed {
+        let saved_expanded = if current.window.is_collapsed {
+            current.window.expanded_height.unwrap_or(380)
+        } else {
+            current.window.height.max(200)
+        };
+        (COLLAPSED_HEIGHT as i32, Some(saved_expanded))
+    } else {
+        let restore_h = current.window.expanded_height.unwrap_or(380).max(200);
+        (restore_h, Some(restore_h))
+    };
+
+    if let Some(window) = app.get_webview_window(&label) {
+        let min_h = if collapsed { COLLAPSED_HEIGHT } else { 200.0 };
+        let _ = window.set_min_size(Some(tauri::LogicalSize::new(260.0, min_h)));
+        let _ = window.set_size(tauri::LogicalSize::new(
+            current.window.width as f64,
+            next_height as f64,
+        ));
+    }
+
+    let updated = db.update_window_state(UpdateWindowStateInput {
+        note_id: note_id.to_string(),
+        height: Some(next_height),
+        is_collapsed: Some(collapsed),
+        expanded_height: next_expanded,
         ..Default::default()
     })?;
     let _ = app.emit(EVENT_NOTES_CHANGED, note_id);

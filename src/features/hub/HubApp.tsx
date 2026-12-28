@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { HubTitlebar } from '@/features/hub/HubTitlebar';
+import { MissedRemindersModal } from '@/features/hub/MissedRemindersModal';
 import { NoteCard } from '@/features/hub/NoteCard';
 import { SettingsDrawer } from '@/features/hub/SettingsDrawer';
 import { UpdateBanner } from '@/features/hub/UpdateBanner';
@@ -27,6 +28,7 @@ import type {
   Note,
   NoteColor,
   NoteView,
+  ReminderWithNote,
   TagSummary,
 } from '@/shared/types/note';
 
@@ -51,6 +53,8 @@ export function HubApp() {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [tags, setTags] = useState<TagSummary[]>([]);
+  const [missedReminders, setMissedReminders] = useState<ReminderWithNote[]>([]);
+  const [missedModalOpen, setMissedModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -82,11 +86,29 @@ export function HubApp() {
   }, [loadData, query]);
 
   useEffect(() => {
-    const unlistenPromise = pinfoldApi.onNotesChanged(() => {
+    const unlistenNotes = pinfoldApi.onNotesChanged(() => {
       void loadData();
     });
+
+    void pinfoldApi.listMissedReminders().then((items) => {
+      setMissedReminders(items);
+      if (items.length > 0) {
+        setMissedModalOpen(true);
+      }
+    });
+
+    const unlistenMissed = pinfoldApi.onMissedReminders((items) => {
+      setMissedReminders(items);
+      if (items.length > 0) {
+        setMissedModalOpen(true);
+      } else {
+        setMissedModalOpen(false);
+      }
+    });
+
     return () => {
-      void unlistenPromise.then((fn) => fn());
+      void unlistenNotes.then((fn) => fn());
+      void unlistenMissed.then((fn) => fn());
     };
   }, [loadData]);
 
@@ -154,6 +176,8 @@ export function HubApp() {
       }}
     >
       <HubTitlebar
+        missedCount={missedReminders.length}
+        onOpenMissedReminders={() => setMissedModalOpen(true)}
         onOpenQuickCapture={() => void pinfoldApi.openQuickCapture()}
         onGatherWindows={() => void pinfoldApi.gatherNoteWindows()}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -458,6 +482,20 @@ export function HubApp() {
           </div>
         </main>
       </div>
+
+      {missedModalOpen && missedReminders.length > 0 && (
+        <MissedRemindersModal
+          items={missedReminders}
+          onOpenNote={(noteId) => void pinfoldApi.openNoteWindow(noteId)}
+          onSnooze={async (reminderId, minutes) => {
+            await pinfoldApi.snoozeReminder(reminderId, minutes);
+          }}
+          onComplete={async (reminderId) => {
+            await pinfoldApi.completeReminder(reminderId);
+          }}
+          onClose={() => setMissedModalOpen(false)}
+        />
+      )}
 
       {settingsOpen && (
         <SettingsDrawer

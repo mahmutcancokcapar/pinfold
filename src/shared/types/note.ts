@@ -17,6 +17,8 @@ export type HubLayout = 'grid' | 'list';
 
 export type ExportFormat = 'md' | 'txt' | 'html';
 
+export type ReminderStatus = 'pending' | 'fired' | 'missed' | 'completed' | 'dismissed';
+
 export interface NoteWindowState {
   noteId: string;
   isOpen: boolean;
@@ -71,6 +73,35 @@ export interface NoteAttachment {
   createdAt: string;
 }
 
+export interface NoteReminder {
+  id: string;
+  noteId: string;
+  remindAt: string;
+  status: ReminderStatus;
+  soundEnabled: boolean;
+  snoozedUntil: string | null;
+  firedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReminderWithNote {
+  reminder: NoteReminder;
+  noteTitle: string;
+  noteColor: NoteColor;
+  noteLocked: boolean;
+}
+
+export interface UpsertReminderInput {
+  noteId: string;
+  remindAt: string;
+  soundEnabled?: boolean;
+}
+
+export interface PinSetupResult {
+  recoveryCode: string;
+}
+
 export interface TagSummary {
   name: string;
   count: number;
@@ -118,6 +149,10 @@ export interface AppSettings {
   quickCaptureShortcut: string;
   launchOnStartup: boolean;
   minimizeToTray: boolean;
+  hasPin: boolean;
+  autoLockMinutes: number;
+  defaultOpacity: number;
+  reminderSoundEnabled: boolean;
 }
 
 export interface UpdateSettingsInput {
@@ -129,4 +164,7 @@ export interface UpdateSettingsInput {
   quickCaptureShortcut?: string;
   launchOnStartup?: boolean;
   minimizeToTray?: boolean;
+  autoLockMinutes?: number;
+  defaultOpacity?: number;
+  reminderSoundEnabled?: boolean;
 }

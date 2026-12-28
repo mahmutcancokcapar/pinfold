@@ -13,6 +13,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   quickCaptureShortcut: 'Alt+Shift+N',
   launchOnStartup: true,
   minimizeToTray: true,
+  hasPin: false,
+  autoLockMinutes: 5,
+  defaultOpacity: 1.0,
+  reminderSoundEnabled: true,
 };
 
 export function useAppSettings() {

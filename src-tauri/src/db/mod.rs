@@ -1,6 +1,7 @@
 pub mod attachments_repo;
 pub mod migrations;
 pub mod notes_repo;
+pub mod reminders_repo;
 pub mod revisions_repo;
 pub mod tags_repo;
 

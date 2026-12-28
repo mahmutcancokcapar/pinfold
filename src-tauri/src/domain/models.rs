@@ -45,6 +45,65 @@ pub enum ExportFormat {
     Html,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReminderStatus {
+    Pending,
+    Fired,
+    Missed,
+    Completed,
+    Dismissed,
+}
+
+impl ReminderStatus {
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "fired" => Self::Fired,
+            "missed" => Self::Missed,
+            "completed" => Self::Completed,
+            "dismissed" => Self::Dismissed,
+            _ => Self::Pending,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteReminder {
+    pub id: String,
+    pub note_id: String,
+    pub remind_at: String,
+    pub status: ReminderStatus,
+    pub sound_enabled: bool,
+    pub snoozed_until: Option<String>,
+    pub fired_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderWithNote {
+    pub reminder: NoteReminder,
+    pub note_title: String,
+    pub note_color: String,
+    pub note_locked: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertReminderInput {
+    pub note_id: String,
+    pub remind_at: String,
+    pub sound_enabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PinSetupResult {
+    pub recovery_code: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteWindowState {
@@ -181,6 +240,10 @@ pub struct AppSettings {
     pub quick_capture_shortcut: String,
     pub launch_on_startup: bool,
     pub minimize_to_tray: bool,
+    pub has_pin: bool,
+    pub auto_lock_minutes: i32,
+    pub default_opacity: f64,
+    pub reminder_sound_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -194,6 +257,10 @@ impl Default for AppSettings {
             quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
             launch_on_startup: true,
             minimize_to_tray: true,
+            has_pin: false,
+            auto_lock_minutes: 5,
+            default_opacity: 1.0,
+            reminder_sound_enabled: true,
         }
     }
 }
@@ -209,6 +276,9 @@ pub struct UpdateSettingsInput {
     pub quick_capture_shortcut: Option<String>,
     pub launch_on_startup: Option<bool>,
     pub minimize_to_tray: Option<bool>,
+    pub auto_lock_minutes: Option<i32>,
+    pub default_opacity: Option<f64>,
+    pub reminder_sound_enabled: Option<bool>,
 }
 
 pub fn sanitize_color(color: &str) -> String {
