@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { save } from '@tauri-apps/plugin-dialog';
 import {
   Archive,
+  ArrowCounterClockwise,
   Hash,
   ListBullets,
   MagnifyingGlass,
@@ -10,6 +11,7 @@ import {
   SignOut,
   SquaresFour,
   Trash,
+  TrayArrowUp,
   X,
 } from '@phosphor-icons/react';
 
@@ -64,6 +66,8 @@ export function HubApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -166,7 +170,9 @@ export function HubApp() {
       const key = event.key.toLowerCase();
 
       if (key === 'escape') {
-        if (confirmEmptyTrash) {
+        if (confirmBulkDelete) {
+          setConfirmBulkDelete(false);
+        } else if (confirmEmptyTrash) {
           setConfirmEmptyTrash(false);
         } else if (shortcutsOpen) {
           setShortcutsOpen(false);
@@ -174,6 +180,8 @@ export function HubApp() {
           setSettingsOpen(false);
         } else if (missedModalOpen) {
           setMissedModalOpen(false);
+        } else if (selectedIds.length > 0) {
+          setSelectedIds([]);
         } else if (query) {
           setQuery('');
         }
@@ -211,7 +219,43 @@ export function HubApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [account, confirmEmptyTrash, handleCreateNote, missedModalOpen, query, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
+  }, [account, confirmBulkDelete, confirmEmptyTrash, handleCreateNote, missedModalOpen, query, selectedIds.length, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [view]);
+
+  const toggleSelectNote = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulkArchive = async () => {
+    await Promise.all(selectedIds.map((id) => pinfoldApi.archiveNote(id)));
+    setSelectedIds([]);
+  };
+
+  const handleBulkUnarchive = async () => {
+    await Promise.all(selectedIds.map((id) => pinfoldApi.unarchiveNote(id)));
+    setSelectedIds([]);
+  };
+
+  const handleBulkTrash = async () => {
+    await Promise.all(selectedIds.map((id) => pinfoldApi.trashNote(id)));
+    setSelectedIds([]);
+  };
+
+  const handleBulkRestore = async () => {
+    await Promise.all(selectedIds.map((id) => pinfoldApi.restoreNote(id)));
+    setSelectedIds([]);
+  };
+
+  const handleBulkDeleteForever = async () => {
+    await Promise.all(selectedIds.map((id) => pinfoldApi.deleteNotePermanently(id)));
+    setSelectedIds([]);
+    setConfirmBulkDelete(false);
+  };
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     if (patch.theme) {
@@ -522,6 +566,130 @@ export function HubApp() {
             </div>
           </div>
 
+          {selectedIds.length > 0 && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b px-6 py-2 text-xs"
+              style={{
+                backgroundColor: 'var(--hub-accent-soft)',
+                borderColor: 'var(--hub-border)',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-semibold" style={{ color: 'var(--hub-ink)' }}>
+                  {selectedIds.length} not seçildi
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedIds(
+                      selectedIds.length === notes.length ? [] : notes.map((n) => n.id),
+                    )
+                  }
+                  className="font-medium hover:underline"
+                  style={{ color: 'var(--hub-accent)' }}
+                >
+                  {selectedIds.length === notes.length ? 'Seçimi Temizle' : 'Tümünü Seç'}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {view === 'active' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkArchive()}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--hub-surface)',
+                        borderColor: 'var(--hub-border-strong)',
+                      }}
+                    >
+                      <Archive size={13.5} />
+                      <span>Arşivle</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkTrash()}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors hover:brightness-105"
+                      style={{
+                        backgroundColor: 'var(--hub-danger-soft)',
+                        color: 'var(--hub-danger)',
+                      }}
+                    >
+                      <Trash size={13.5} />
+                      <span>Çöp Kutusuna Taşı</span>
+                    </button>
+                  </>
+                )}
+
+                {view === 'archived' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkUnarchive()}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--hub-surface)',
+                        borderColor: 'var(--hub-border-strong)',
+                      }}
+                    >
+                      <TrayArrowUp size={13.5} />
+                      <span>Arşivden Çıkar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkTrash()}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors hover:brightness-105"
+                      style={{
+                        backgroundColor: 'var(--hub-danger-soft)',
+                        color: 'var(--hub-danger)',
+                      }}
+                    >
+                      <Trash size={13.5} />
+                      <span>Çöp Kutusuna Taşı</span>
+                    </button>
+                  </>
+                )}
+
+                {view === 'trash' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkRestore()}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--hub-surface)',
+                        borderColor: 'var(--hub-border-strong)',
+                      }}
+                    >
+                      <ArrowCounterClockwise size={13.5} />
+                      <span>Geri Yükle</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmBulkDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-white transition-all hover:brightness-105"
+                      style={{ backgroundColor: 'var(--hub-danger)' }}
+                    >
+                      <Trash size={13.5} />
+                      <span>Kalıcı Sil</span>
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  title="Seçimi Kapat (Esc)"
+                  onClick={() => setSelectedIds([])}
+                  className="ml-1 flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/8 dark:hover:bg-white/10"
+                  style={{ color: 'var(--hub-ink-muted)' }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {loading ? null : notes.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
@@ -567,6 +735,9 @@ export function HubApp() {
                     note={note}
                     layout="list"
                     view={view}
+                    selected={selectedIds.includes(note.id)}
+                    selectionMode={selectedIds.length > 0}
+                    onToggleSelect={toggleSelectNote}
                     onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
                     onTogglePin={(n) => void handleTogglePin(n)}
                     onExport={(n) => void handleExportNote(n)}
@@ -586,6 +757,9 @@ export function HubApp() {
                     note={note}
                     layout="grid"
                     view={view}
+                    selected={selectedIds.includes(note.id)}
+                    selectionMode={selectedIds.length > 0}
+                    onToggleSelect={toggleSelectNote}
                     onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
                     onTogglePin={(n) => void handleTogglePin(n)}
                     onExport={(n) => void handleExportNote(n)}
@@ -614,6 +788,61 @@ export function HubApp() {
           }}
           onClose={() => setMissedModalOpen(false)}
         />
+      )}
+
+      {confirmBulkDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]"
+          onClick={() => setConfirmBulkDelete(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-md border p-5"
+            style={{
+              backgroundColor: 'var(--hub-surface)',
+              borderColor: 'var(--hub-border)',
+              color: 'var(--hub-ink)',
+              boxShadow: 'var(--shadow-popover)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
+              >
+                <Trash size={18} weight="duotone" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold">Seçili notlar kalıcı silinsin mi?</h2>
+                <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                  Seçilen {selectedIds.length} not kalıcı olarak silinecek. Bu işlem geri alınamaz.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmBulkDelete(false)}
+                className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-85"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                }}
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkDeleteForever()}
+                className="rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-all hover:brightness-105"
+                style={{ backgroundColor: 'var(--hub-danger)' }}
+              >
+                Kalıcı Olarak Sil
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {confirmEmptyTrash && (
