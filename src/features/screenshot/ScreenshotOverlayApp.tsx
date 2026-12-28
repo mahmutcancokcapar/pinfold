@@ -175,6 +175,8 @@ function renderAnnotation(
 export function ScreenshotOverlayApp() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
+  const textOpenedAtRef = useRef<number>(0);
 
   const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<SelectionRect | null>(null);
@@ -401,6 +403,8 @@ export function ScreenshotOverlayApp() {
     }
 
     if (tool === 'text') {
+      event.preventDefault();
+      textOpenedAtRef.current = Date.now();
       setTextInputPos(pt);
       setTextDraft('');
       return;
@@ -462,6 +466,14 @@ export function ScreenshotOverlayApp() {
     setTextInputPos(null);
     setTextDraft('');
   };
+
+  useEffect(() => {
+    if (!textInputPos) return;
+    const timer = window.setTimeout(() => {
+      textInputRef.current?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [textInputPos]);
 
   const handleSelectFullScreen = () => {
     setSelection({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
@@ -551,22 +563,31 @@ export function ScreenshotOverlayApp() {
 
       {textInputPos && (
         <input
+          ref={textInputRef}
           type="text"
-          autoFocus
           value={textDraft}
+          onPointerDown={(e) => e.stopPropagation()}
           onChange={(e) => setTextDraft(e.target.value)}
-          onBlur={commitTextAnnotation}
+          onBlur={() => {
+            if (Date.now() - textOpenedAtRef.current < 150) {
+              textInputRef.current?.focus();
+              return;
+            }
+            commitTextAnnotation();
+          }}
           onKeyDown={(e) => {
+            e.stopPropagation();
             if (e.key === 'Enter') {
               e.preventDefault();
               commitTextAnnotation();
             } else if (e.key === 'Escape') {
+              e.preventDefault();
               setTextInputPos(null);
               setTextDraft('');
             }
           }}
-          placeholder="Metin yaz…"
-          className="fixed z-30 rounded-md border bg-black/55 px-2 py-1 text-base font-semibold outline-none select-text"
+          placeholder="Yaz ve Enter'a bas…"
+          className="fixed z-30 min-w-40 rounded-md border bg-black/70 px-2.5 py-1 text-base font-semibold outline-none select-text placeholder:text-white/50"
           style={{
             left: textInputPos.x,
             top: textInputPos.y,
