@@ -198,16 +198,18 @@ export function NoteCard({
         e.stopPropagation();
         onToggleSelect(note.id);
       }}
-      className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-all ${
-        selected || selectionMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+      className={`absolute -top-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-[5px] border shadow-sm transition-all ${
+        selected || selectionMode
+          ? 'scale-100 opacity-100'
+          : 'scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100'
       }`}
       style={{
-        backgroundColor: selected ? 'var(--hub-accent)' : 'var(--note-bg)',
-        borderColor: selected ? 'var(--hub-accent)' : 'var(--note-muted)',
+        backgroundColor: selected ? 'var(--hub-accent)' : 'var(--hub-surface)',
+        borderColor: selected ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
         color: '#ffffff',
       }}
     >
-      {selected && <Check size={11} weight="bold" />}
+      {selected && <Check size={12} weight="bold" />}
     </button>
   );
 
@@ -216,7 +218,7 @@ export function NoteCard({
       <article
         data-note-color={note.color}
         onClick={handleCardClick}
-        className="paper-surface group flex cursor-pointer items-center justify-between gap-4 rounded-md border px-4 py-3 transition-all duration-150 hover:-translate-y-px"
+        className="paper-surface group relative flex cursor-pointer items-center justify-between gap-4 rounded-md border px-4 py-3 transition-all duration-150 hover:-translate-y-px"
         style={{
           backgroundColor: 'var(--note-bg)',
           borderColor: selected ? 'var(--hub-accent)' : 'var(--note-border)',
@@ -224,27 +226,25 @@ export function NoteCard({
           boxShadow: selected ? '0 0 0 1px var(--hub-accent)' : 'var(--shadow-card)',
         }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          {selectBox}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
-              <h3 className="truncate text-[14px] font-semibold tracking-tight">{titleText}</h3>
-              {taskBadge}
-              {note.window.isOpen && !isTrash && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
-                  style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--note-accent)' }} />
-                  Açık
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-[12.5px]" style={{ color: 'var(--note-muted)' }}>
-              {bodyPreview}
-            </p>
+        {selectBox}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
+            <h3 className="truncate text-[14px] font-semibold tracking-tight">{titleText}</h3>
+            {taskBadge}
+            {note.window.isOpen && !isTrash && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+                style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--note-accent)' }} />
+                Açık
+              </span>
+            )}
           </div>
+          <p className="mt-0.5 truncate text-[12.5px]" style={{ color: 'var(--note-muted)' }}>
+            {bodyPreview}
+          </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
@@ -261,7 +261,7 @@ export function NoteCard({
     <article
       data-note-color={note.color}
       onClick={handleCardClick}
-      className="paper-surface group flex h-52 cursor-pointer flex-col justify-between rounded-md border p-4 transition-all duration-150 hover:-translate-y-0.5"
+      className="paper-surface group relative flex h-52 cursor-pointer flex-col justify-between rounded-md border p-4 transition-all duration-150 hover:-translate-y-0.5"
       style={{
         backgroundColor: 'var(--note-bg)',
         borderColor: selected ? 'var(--hub-accent)' : 'var(--note-border)',
@@ -269,10 +269,10 @@ export function NoteCard({
         boxShadow: selected ? '0 0 0 1px var(--hub-accent)' : 'var(--shadow-card)',
       }}
     >
+      {selectBox}
       <div className="min-h-0 flex-1 overflow-hidden">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {selectBox}
+          <div className="flex min-w-0 items-center gap-1.5">
             {note.isLocked && <Lock size={12.5} className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14.5px] font-semibold tracking-tight">{titleText}</h3>
