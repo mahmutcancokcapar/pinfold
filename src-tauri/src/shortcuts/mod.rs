@@ -3,26 +3,9 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use crate::capture;
 use crate::domain::error::{AppResult, PinfoldError};
+use crate::domain::models::AppSettings;
 use crate::session::SessionManager;
 use crate::windows;
-
-const HUB_TOGGLE_SHORTCUT: &str = "Alt+Shift+H";
-const GATHER_WINDOWS_SHORTCUT: &str = "Alt+Shift+G";
-const CLIPBOARD_SHORTCUT: &str = "Alt+V";
-
-fn check_reserved_utility_shortcut(candidate: &str) -> AppResult<()> {
-    let c = candidate.trim();
-    if c.eq_ignore_ascii_case(HUB_TOGGLE_SHORTCUT)
-        || c.eq_ignore_ascii_case(GATHER_WINDOWS_SHORTCUT)
-        || c.eq_ignore_ascii_case(CLIPBOARD_SHORTCUT)
-    {
-        return Err(PinfoldError::Shortcut(format!(
-            "{} sistem kısayolu olarak ayrılmış.",
-            c
-        )));
-    }
-    Ok(())
-}
 
 fn parse_shortcut(raw: &str) -> AppResult<Shortcut> {
     raw.trim()
@@ -70,112 +53,134 @@ fn register_screenshot_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()
     Ok(())
 }
 
-fn register_utility_shortcuts(app: &AppHandle) {
-    if let Ok(hub_shortcut) = parse_shortcut(HUB_TOGGLE_SHORTCUT) {
-        let _ = app
-            .global_shortcut()
-            .on_shortcut(hub_shortcut, |app_handle, _shortcut, event| {
-                if event.state == ShortcutState::Pressed {
-                    let _ = windows::toggle_hub_window(app_handle);
-                }
-            });
-    }
-
-    if let Ok(gather_shortcut) = parse_shortcut(GATHER_WINDOWS_SHORTCUT) {
-        let _ = app
-            .global_shortcut()
-            .on_shortcut(gather_shortcut, |app_handle, _shortcut, event| {
-                if event.state == ShortcutState::Pressed {
-                    if let Ok(db) = app_handle.state::<SessionManager>().active_db() {
-                        let _ = windows::gather_note_windows(app_handle, &db);
+fn register_clipboard_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
+    let shortcut = parse_shortcut(shortcut_str)?;
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    if handle.state::<SessionManager>().current_account().is_some() {
+                        let _ = windows::toggle_clipboard_window(&handle);
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
                     }
-                }
-            });
-    }
-
-    if let Ok(clipboard_shortcut) = parse_shortcut(CLIPBOARD_SHORTCUT) {
-        let _ = app
-            .global_shortcut()
-            .on_shortcut(clipboard_shortcut, |app_handle, _shortcut, event| {
-                if event.state == ShortcutState::Pressed {
-                    let handle = app_handle.clone();
-                    std::thread::spawn(move || {
-                        if handle.state::<SessionManager>().current_account().is_some() {
-                            let _ = windows::toggle_clipboard_window(&handle);
-                        } else {
-                            let _ = windows::focus_hub_window(&handle);
-                        }
-                    });
-                }
-            });
-    }
-}
-
-pub fn register_all_shortcuts(
-    app: &AppHandle,
-    quick_capture_shortcut: &str,
-    screenshot_shortcut: &str,
-) -> AppResult<()> {
-    unregister_all_shortcuts(app);
-    register_quick_capture_only(app, quick_capture_shortcut)?;
-    if let Err(err) = register_screenshot_only(app, screenshot_shortcut) {
-        eprintln!("[pinfold] screenshot shortcut register error: {}", err);
-    }
-    register_utility_shortcuts(app);
+                });
+            }
+        })
+        .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
     Ok(())
 }
 
-pub fn update_quick_capture_shortcut(
-    app: &AppHandle,
-    previous_quick_capture: &str,
-    next_quick_capture: &str,
-    screenshot_shortcut: &str,
-) -> AppResult<()> {
-    let trimmed = next_quick_capture.trim();
-    if trimmed.is_empty() {
-        return Err(PinfoldError::Shortcut("Kısayol boş olamaz.".to_string()));
-    }
-    if trimmed.eq_ignore_ascii_case(screenshot_shortcut.trim()) {
-        return Err(PinfoldError::Shortcut(
-            "Bu kısayol ekran görüntüsü için kullanılıyor.".to_string(),
-        ));
-    }
-    check_reserved_utility_shortcut(trimmed)?;
-
-    unregister_all_shortcuts(app);
-    if let Err(err) = register_quick_capture_only(app, trimmed) {
-        let _ = register_all_shortcuts(app, previous_quick_capture, screenshot_shortcut);
-        return Err(err);
-    }
-    let _ = register_screenshot_only(app, screenshot_shortcut);
-    register_utility_shortcuts(app);
+fn register_hub_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
+    let shortcut = parse_shortcut(shortcut_str)?;
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let _ = windows::toggle_hub_window(app_handle);
+            }
+        })
+        .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
     Ok(())
 }
 
-pub fn update_screenshot_shortcut(
+fn register_gather_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
+    let shortcut = parse_shortcut(shortcut_str)?;
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                if let Ok(db) = app_handle.state::<SessionManager>().active_db() {
+                    let _ = windows::gather_note_windows(app_handle, &db);
+                }
+            }
+        })
+        .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
+    Ok(())
+}
+
+pub fn register_all_shortcuts(app: &AppHandle, settings: &AppSettings) -> AppResult<()> {
+    unregister_all_shortcuts(app);
+    let _ = register_quick_capture_only(app, &settings.quick_capture_shortcut);
+    let _ = register_screenshot_only(app, &settings.screenshot_shortcut);
+    let _ = register_clipboard_only(app, &settings.clipboard_shortcut);
+    let _ = register_hub_only(app, &settings.hub_shortcut);
+    let _ = register_gather_only(app, &settings.gather_shortcut);
+    Ok(())
+}
+
+pub fn update_global_shortcut(
     app: &AppHandle,
-    quick_capture_shortcut: &str,
-    previous_screenshot: &str,
-    next_screenshot: &str,
+    current: &AppSettings,
+    action: &str,
+    next_shortcut: &str,
 ) -> AppResult<()> {
-    let trimmed = next_screenshot.trim();
+    let trimmed = next_shortcut.trim();
     if trimmed.is_empty() {
         return Err(PinfoldError::Shortcut("Kısayol boş olamaz.".to_string()));
     }
-    if trimmed.eq_ignore_ascii_case(quick_capture_shortcut.trim()) {
-        return Err(PinfoldError::Shortcut(
-            "Bu kısayol Quick Capture için kullanılıyor.".to_string(),
-        ));
+
+    let entries = [
+        ("quickCapture", "Hızlı Not", current.quick_capture_shortcut.as_str()),
+        ("screenshot", "Ekran Görüntüsü", current.screenshot_shortcut.as_str()),
+        ("clipboard", "Pano Geçmişi", current.clipboard_shortcut.as_str()),
+        ("hub", "Hub'ı Öne Getir", current.hub_shortcut.as_str()),
+        ("gather", "Pencereleri Topla", current.gather_shortcut.as_str()),
+    ];
+
+    if !entries.iter().any(|(id, _, _)| *id == action) {
+        return Err(PinfoldError::Validation(format!("Bilinmeyen kısayol: {}", action)));
     }
-    check_reserved_utility_shortcut(trimmed)?;
+
+    for (id, label, existing) in entries {
+        if id != action && trimmed.eq_ignore_ascii_case(existing.trim()) {
+            return Err(PinfoldError::Shortcut(format!(
+                "Bu kısayol zaten '{}' için kullanılıyor.",
+                label
+            )));
+        }
+    }
+
+    let mut next_settings = current.clone();
+    match action {
+        "quickCapture" => next_settings.quick_capture_shortcut = trimmed.to_string(),
+        "screenshot" => next_settings.screenshot_shortcut = trimmed.to_string(),
+        "clipboard" => next_settings.clipboard_shortcut = trimmed.to_string(),
+        "hub" => next_settings.hub_shortcut = trimmed.to_string(),
+        "gather" => next_settings.gather_shortcut = trimmed.to_string(),
+        _ => {}
+    }
 
     unregister_all_shortcuts(app);
-    if let Err(err) = register_screenshot_only(app, trimmed) {
-        let _ = register_all_shortcuts(app, quick_capture_shortcut, previous_screenshot);
+    let register_target = match action {
+        "quickCapture" => register_quick_capture_only(app, trimmed),
+        "screenshot" => register_screenshot_only(app, trimmed),
+        "clipboard" => register_clipboard_only(app, trimmed),
+        "hub" => register_hub_only(app, trimmed),
+        "gather" => register_gather_only(app, trimmed),
+        _ => Ok(()),
+    };
+
+    if let Err(err) = register_target {
+        let _ = register_all_shortcuts(app, current);
         return Err(err);
     }
-    let _ = register_quick_capture_only(app, quick_capture_shortcut);
-    register_utility_shortcuts(app);
+
+    if action != "quickCapture" {
+        let _ = register_quick_capture_only(app, &next_settings.quick_capture_shortcut);
+    }
+    if action != "screenshot" {
+        let _ = register_screenshot_only(app, &next_settings.screenshot_shortcut);
+    }
+    if action != "clipboard" {
+        let _ = register_clipboard_only(app, &next_settings.clipboard_shortcut);
+    }
+    if action != "hub" {
+        let _ = register_hub_only(app, &next_settings.hub_shortcut);
+    }
+    if action != "gather" {
+        let _ = register_gather_only(app, &next_settings.gather_shortcut);
+    }
+
     Ok(())
 }
 
@@ -190,6 +195,7 @@ mod tests {
     #[test]
     fn parses_common_single_and_combo_shortcuts() {
         assert!(parse_shortcut("Alt+Shift+N").is_ok());
+        assert!(parse_shortcut("Alt+V").is_ok());
         assert!(parse_shortcut("F3").is_ok());
         assert!(parse_shortcut("F9").is_ok());
         assert!(parse_shortcut("Alt+Shift+S").is_ok());

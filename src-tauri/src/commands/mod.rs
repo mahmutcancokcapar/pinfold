@@ -27,11 +27,7 @@ const EVENT_AUTH_CHANGED: &str = "pinfold:auth-changed";
 fn bootstrap_session_runtime(app: &AppHandle, sessions: &SessionManager) {
     if let Ok(db) = sessions.active_db() {
         if let Ok(settings) = db.get_settings() {
-            let _ = shortcuts::register_all_shortcuts(
-                app,
-                &settings.quick_capture_shortcut,
-                &settings.screenshot_shortcut,
-            );
+            let _ = shortcuts::register_all_shortcuts(app, &settings);
             let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
         }
         windows::restore_open_notes(app, &db);
@@ -455,25 +451,51 @@ pub fn close_quick_capture(app: AppHandle) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub fn set_global_shortcut(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    action: String,
+    shortcut: String,
+) -> AppResult<AppSettings> {
+    let db = sessions.active_db()?;
+    let current = db.get_settings()?;
+    shortcuts::update_global_shortcut(&app, &current, &action, &shortcut)?;
+    let trimmed = shortcut.trim().to_string();
+    let patch = match action.as_str() {
+        "quickCapture" => UpdateSettingsInput {
+            quick_capture_shortcut: Some(trimmed),
+            ..Default::default()
+        },
+        "screenshot" => UpdateSettingsInput {
+            screenshot_shortcut: Some(trimmed),
+            ..Default::default()
+        },
+        "clipboard" => UpdateSettingsInput {
+            clipboard_shortcut: Some(trimmed),
+            ..Default::default()
+        },
+        "hub" => UpdateSettingsInput {
+            hub_shortcut: Some(trimmed),
+            ..Default::default()
+        },
+        "gather" => UpdateSettingsInput {
+            gather_shortcut: Some(trimmed),
+            ..Default::default()
+        },
+        _ => return Err(PinfoldError::Validation(format!("Bilinmeyen kısayol: {}", action))),
+    };
+    let updated = db.update_settings(patch)?;
+    let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
 pub fn set_quick_capture_shortcut(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     shortcut: String,
 ) -> AppResult<AppSettings> {
-    let db = sessions.active_db()?;
-    let current = db.get_settings()?;
-    shortcuts::update_quick_capture_shortcut(
-        &app,
-        &current.quick_capture_shortcut,
-        &shortcut,
-        &current.screenshot_shortcut,
-    )?;
-    let updated = db.update_settings(UpdateSettingsInput {
-        quick_capture_shortcut: Some(shortcut),
-        ..Default::default()
-    })?;
-    let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
-    Ok(updated)
+    set_global_shortcut(app, sessions, "quickCapture".to_string(), shortcut)
 }
 
 #[tauri::command]
@@ -482,20 +504,7 @@ pub fn set_screenshot_shortcut(
     sessions: State<'_, SessionManager>,
     shortcut: String,
 ) -> AppResult<AppSettings> {
-    let db = sessions.active_db()?;
-    let current = db.get_settings()?;
-    shortcuts::update_screenshot_shortcut(
-        &app,
-        &current.quick_capture_shortcut,
-        &current.screenshot_shortcut,
-        &shortcut,
-    )?;
-    let updated = db.update_settings(UpdateSettingsInput {
-        screenshot_shortcut: Some(shortcut),
-        ..Default::default()
-    })?;
-    let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
-    Ok(updated)
+    set_global_shortcut(app, sessions, "screenshot".to_string(), shortcut)
 }
 
 #[tauri::command]

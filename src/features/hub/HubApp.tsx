@@ -321,6 +321,8 @@ export function HubApp() {
     >
       <HubTitlebar
         missedCount={missedReminders.length}
+        clipboardShortcut={settings.clipboardShortcut}
+        gatherShortcut={settings.gatherShortcut}
         onOpenMissedReminders={() => setMissedModalOpen(true)}
         onOpenQuickCapture={() => void pinfoldApi.openQuickCapture()}
         onCaptureScreenshot={() => void pinfoldApi.captureScreenshotNote()}
@@ -906,8 +908,8 @@ export function HubApp() {
 
       {shortcutsOpen && (
         <ShortcutsModal
-          quickCaptureShortcut={settings.quickCaptureShortcut}
-          screenshotShortcut={settings.screenshotShortcut}
+          settings={settings}
+          onEditShortcuts={() => setSettingsOpen(true)}
           onClose={() => setShortcutsOpen(false)}
         />
       )}

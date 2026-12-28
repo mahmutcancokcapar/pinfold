@@ -1,8 +1,10 @@
-import { Keyboard, X } from '@phosphor-icons/react';
+import { GearSix, Keyboard, X } from '@phosphor-icons/react';
+
+import type { AppSettings } from '@/shared/types/note';
 
 interface ShortcutsModalProps {
-  quickCaptureShortcut: string;
-  screenshotShortcut: string;
+  settings: AppSettings;
+  onEditShortcuts: () => void;
   onClose: () => void;
 }
 
@@ -12,19 +14,19 @@ interface ShortcutRow {
 }
 
 export function ShortcutsModal({
-  quickCaptureShortcut,
-  screenshotShortcut,
+  settings,
+  onEditShortcuts,
   onClose,
 }: ShortcutsModalProps) {
   const sections: { title: string; items: ShortcutRow[] }[] = [
     {
       title: 'Sistem Geneli (Global)',
       items: [
-        { keys: quickCaptureShortcut, label: 'Hızlı Not (Quick Capture)' },
-        { keys: screenshotShortcut, label: 'Ekran Görüntüsünü Yeni Nota & Panoya Kaydet' },
-        { keys: 'Alt+V', label: 'Pano Geçmişini Aç / Gizle' },
-        { keys: 'Alt+Shift+H', label: "Hub'ı Öne Getir / Gizle" },
-        { keys: 'Alt+Shift+G', label: 'Açık Not Pencerelerini Topla' },
+        { keys: settings.quickCaptureShortcut, label: 'Hızlı Not (Quick Capture)' },
+        { keys: settings.screenshotShortcut, label: 'Ekran Görüntüsünü Yeni Nota & Panoya Kaydet' },
+        { keys: settings.clipboardShortcut, label: 'Pano Geçmişini Aç / Gizle' },
+        { keys: settings.hubShortcut, label: "Hub'ı Öne Getir / Gizle" },
+        { keys: settings.gatherShortcut, label: 'Açık Not Pencerelerini Topla' },
       ],
     },
     {
@@ -78,14 +80,31 @@ export function ShortcutsModal({
             <Keyboard size={16} style={{ color: 'var(--hub-accent)' }} />
             <h2 className="text-sm font-semibold">Klavye Kısayolları</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--hub-ink-muted)' }}
-          >
-            <X size={15} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onEditShortcuts();
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11.5px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{
+                borderColor: 'var(--hub-border-strong)',
+                color: 'var(--hub-ink-muted)',
+              }}
+            >
+              <GearSix size={13.5} />
+              <span>Düzenle</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--hub-ink-muted)' }}
+            >
+              <X size={15} />
+            </button>
+          </div>
         </header>
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">

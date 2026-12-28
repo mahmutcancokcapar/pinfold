@@ -152,6 +152,13 @@ export interface ListNotesFilter {
   tag?: string | null;
 }
 
+export type GlobalShortcutAction =
+  | 'quickCapture'
+  | 'screenshot'
+  | 'clipboard'
+  | 'hub'
+  | 'gather';
+
 export interface AppSettings {
   theme: ThemeMode;
   defaultColor: NoteColor;
@@ -160,6 +167,9 @@ export interface AppSettings {
   hubLayout: HubLayout;
   quickCaptureShortcut: string;
   screenshotShortcut: string;
+  clipboardShortcut: string;
+  hubShortcut: string;
+  gatherShortcut: string;
   launchOnStartup: boolean;
   minimizeToTray: boolean;
   hasPin: boolean;
@@ -176,6 +186,9 @@ export interface UpdateSettingsInput {
   hubLayout?: HubLayout;
   quickCaptureShortcut?: string;
   screenshotShortcut?: string;
+  clipboardShortcut?: string;
+  hubShortcut?: string;
+  gatherShortcut?: string;
   launchOnStartup?: boolean;
   minimizeToTray?: boolean;
   autoLockMinutes?: number;

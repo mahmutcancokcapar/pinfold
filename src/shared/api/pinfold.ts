@@ -9,6 +9,7 @@ import type {
   ClipboardItem,
   CreateNoteInput,
   ExportFormat,
+  GlobalShortcutAction,
   ListClipboardFilter,
   ListNotesFilter,
   Note,
@@ -77,6 +78,8 @@ export const pinfoldApi = {
   gatherNoteWindows: () => invoke<number>('gather_note_windows'),
   openQuickCapture: () => invoke<void>('open_quick_capture'),
   closeQuickCapture: () => invoke<void>('close_quick_capture'),
+  setGlobalShortcut: (action: GlobalShortcutAction, shortcut: string) =>
+    invoke<AppSettings>('set_global_shortcut', { action, shortcut }),
   setQuickCaptureShortcut: (shortcut: string) =>
     invoke<AppSettings>('set_quick_capture_shortcut', { shortcut }),
   setScreenshotShortcut: (shortcut: string) =>

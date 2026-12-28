@@ -529,6 +529,15 @@ impl Database {
                     "screenshot_shortcut" if !value.trim().is_empty() => {
                         settings.screenshot_shortcut = value;
                     }
+                    "clipboard_shortcut" if !value.trim().is_empty() => {
+                        settings.clipboard_shortcut = value;
+                    }
+                    "hub_shortcut" if !value.trim().is_empty() => {
+                        settings.hub_shortcut = value;
+                    }
+                    "gather_shortcut" if !value.trim().is_empty() => {
+                        settings.gather_shortcut = value;
+                    }
                     "launch_on_startup" => {
                         settings.launch_on_startup = value == "true";
                     }
@@ -600,6 +609,24 @@ impl Database {
             if let Some(shortcut) = input.screenshot_shortcut.filter(|s| !s.trim().is_empty()) {
                 tx.execute(
                     "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('screenshot_shortcut', ?1)",
+                    params![shortcut.trim()],
+                )?;
+            }
+            if let Some(shortcut) = input.clipboard_shortcut.filter(|s| !s.trim().is_empty()) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('clipboard_shortcut', ?1)",
+                    params![shortcut.trim()],
+                )?;
+            }
+            if let Some(shortcut) = input.hub_shortcut.filter(|s| !s.trim().is_empty()) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('hub_shortcut', ?1)",
+                    params![shortcut.trim()],
+                )?;
+            }
+            if let Some(shortcut) = input.gather_shortcut.filter(|s| !s.trim().is_empty()) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('gather_shortcut', ?1)",
                     params![shortcut.trim()],
                 )?;
             }

@@ -6,6 +6,9 @@ pub const VALID_COLORS: &[&str] = &[
 
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Alt+Shift+N";
 pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "F3";
+pub const DEFAULT_CLIPBOARD_SHORTCUT: &str = "Alt+V";
+pub const DEFAULT_HUB_SHORTCUT: &str = "Alt+Shift+H";
+pub const DEFAULT_GATHER_SHORTCUT: &str = "Alt+Shift+G";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -240,6 +243,9 @@ pub struct AppSettings {
     pub hub_layout: String,
     pub quick_capture_shortcut: String,
     pub screenshot_shortcut: String,
+    pub clipboard_shortcut: String,
+    pub hub_shortcut: String,
+    pub gather_shortcut: String,
     pub launch_on_startup: bool,
     pub minimize_to_tray: bool,
     pub has_pin: bool,
@@ -258,6 +264,9 @@ impl Default for AppSettings {
             hub_layout: "grid".to_string(),
             quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
             screenshot_shortcut: DEFAULT_SCREENSHOT_SHORTCUT.to_string(),
+            clipboard_shortcut: DEFAULT_CLIPBOARD_SHORTCUT.to_string(),
+            hub_shortcut: DEFAULT_HUB_SHORTCUT.to_string(),
+            gather_shortcut: DEFAULT_GATHER_SHORTCUT.to_string(),
             launch_on_startup: true,
             minimize_to_tray: true,
             has_pin: false,
@@ -278,6 +287,9 @@ pub struct UpdateSettingsInput {
     pub hub_layout: Option<String>,
     pub quick_capture_shortcut: Option<String>,
     pub screenshot_shortcut: Option<String>,
+    pub clipboard_shortcut: Option<String>,
+    pub hub_shortcut: Option<String>,
+    pub gather_shortcut: Option<String>,
     pub launch_on_startup: Option<bool>,
     pub minimize_to_tray: Option<bool>,
     pub auto_lock_minutes: Option<i32>,

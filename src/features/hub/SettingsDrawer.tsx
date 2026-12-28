@@ -3,12 +3,16 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
 import {
+  AppWindow,
   ArrowsClockwise,
   Camera,
+  ClipboardText,
   DownloadSimple,
   Keyboard,
   Lock,
   SignOut,
+  Sparkle,
+  Stack,
   Trash,
   UploadSimple,
   User,
@@ -17,7 +21,13 @@ import {
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
-import type { Account, AppSettings, NoteColor, ThemeMode } from '@/shared/types/note';
+import type {
+  Account,
+  AppSettings,
+  GlobalShortcutAction,
+  NoteColor,
+  ThemeMode,
+} from '@/shared/types/note';
 
 interface SettingsDrawerProps {
   account: Account;
@@ -100,10 +110,8 @@ export function SettingsDrawer({
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [accountFeedback, setAccountFeedback] = useState<string | null>(null);
-  const [recordingShortcut, setRecordingShortcut] = useState(false);
+  const [recordingAction, setRecordingAction] = useState<GlobalShortcutAction | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
-  const [recordingScreenshot, setRecordingScreenshot] = useState(false);
-  const [screenshotFeedback, setScreenshotFeedback] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<'idle' | 'setup' | 'change' | 'recover'>('idle');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -114,51 +122,30 @@ export function SettingsDrawer({
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  const handleShortcutKeyDown = async (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!recordingShortcut) return;
+  const handleShortcutKeyDown = async (
+    action: GlobalShortcutAction,
+    event: KeyboardEvent<HTMLButtonElement>,
+  ) => {
+    if (recordingAction !== action) return;
     event.preventDefault();
     event.stopPropagation();
 
     if (event.key === 'Escape') {
-      setRecordingShortcut(false);
-      return;
-    }
-
-    const combo = formatShortcutEvent(event);
-    if (!combo) return;
-
-    setRecordingShortcut(false);
-    setShortcutFeedback(null);
-    try {
-      const updated = await pinfoldApi.setQuickCaptureShortcut(combo);
-      onSettingsReplaced(updated);
-      setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
-    } catch (err: unknown) {
-      setShortcutFeedback(`${String(err)} Başka bir tuş birleşimi seçebilirsin.`);
-    }
-  };
-
-  const handleScreenshotKeyDown = async (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!recordingScreenshot) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (event.key === 'Escape') {
-      setRecordingScreenshot(false);
+      setRecordingAction(null);
       return;
     }
 
     const combo = formatShortcutEvent(event, true);
     if (!combo) return;
 
-    setRecordingScreenshot(false);
-    setScreenshotFeedback(null);
+    setRecordingAction(null);
+    setShortcutFeedback(null);
     try {
-      const updated = await pinfoldApi.setScreenshotShortcut(combo);
+      const updated = await pinfoldApi.setGlobalShortcut(action, combo);
       onSettingsReplaced(updated);
-      setScreenshotFeedback(`Ekran görüntüsü kısayolu güncellendi: ${combo}`);
+      setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
     } catch (err: unknown) {
-      setScreenshotFeedback(`${String(err)} Başka bir tuş seçebilirsin.`);
+      setShortcutFeedback(`${String(err)} Başka bir tuş birleşimi seçebilirsin.`);
     }
   };
 
@@ -520,68 +507,93 @@ export function SettingsDrawer({
             />
           </section>
 
-          <section>
-            <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
-              Quick Capture Kısayolu
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setRecordingShortcut(true);
-                setShortcutFeedback(null);
-              }}
-              onKeyDown={(e) => void handleShortcutKeyDown(e)}
-              onBlur={() => setRecordingShortcut(false)}
-              className="mt-2 flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs font-medium transition-colors"
-              style={{
-                borderColor: recordingShortcut ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
-                backgroundColor: 'var(--hub-sidebar)',
-                color: 'var(--hub-ink)',
-              }}
+          <section className="flex flex-col gap-2">
+            <label
+              className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase"
+              style={{ color: 'var(--hub-ink-muted)' }}
             >
-              <span className="inline-flex items-center gap-2">
-                <Keyboard size={14} style={{ color: 'var(--hub-accent)' }} />
-                <span>{recordingShortcut ? 'Tuş birleşimine bas…' : settings.quickCaptureShortcut}</span>
-              </span>
-              <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
-                {recordingShortcut ? 'Esc: iptal' : 'Değiştir'}
-              </span>
-            </button>
+              <Keyboard size={13} />
+              <span>Genel Kısayollar</span>
+            </label>
+            <div className="flex flex-col gap-1.5">
+              {(
+                [
+                  {
+                    action: 'quickCapture',
+                    label: 'Hızlı Not',
+                    value: settings.quickCaptureShortcut,
+                    icon: Sparkle,
+                  },
+                  {
+                    action: 'screenshot',
+                    label: 'Ekran Görüntüsü',
+                    value: settings.screenshotShortcut,
+                    icon: Camera,
+                  },
+                  {
+                    action: 'clipboard',
+                    label: 'Pano Geçmişi',
+                    value: settings.clipboardShortcut,
+                    icon: ClipboardText,
+                  },
+                  {
+                    action: 'hub',
+                    label: "Hub'ı Öne Getir",
+                    value: settings.hubShortcut,
+                    icon: AppWindow,
+                  },
+                  {
+                    action: 'gather',
+                    label: 'Pencereleri Topla',
+                    value: settings.gatherShortcut,
+                    icon: Stack,
+                  },
+                ] as const
+              ).map((entry) => {
+                const Icon = entry.icon;
+                const recording = recordingAction === entry.action;
+                return (
+                  <button
+                    key={entry.action}
+                    type="button"
+                    onClick={() => {
+                      setRecordingAction(entry.action);
+                      setShortcutFeedback(null);
+                    }}
+                    onKeyDown={(e) => void handleShortcutKeyDown(entry.action, e)}
+                    onBlur={() => {
+                      if (recordingAction === entry.action) {
+                        setRecordingAction(null);
+                      }
+                    }}
+                    className="flex w-full items-center justify-between rounded-md border px-2.5 py-2 text-xs transition-colors"
+                    style={{
+                      borderColor: recording ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
+                      backgroundColor: 'var(--hub-sidebar)',
+                      color: 'var(--hub-ink)',
+                    }}
+                  >
+                    <span className="inline-flex items-center gap-2 font-medium">
+                      <Icon size={14} style={{ color: 'var(--hub-accent)' }} />
+                      <span>{entry.label}</span>
+                    </span>
+                    <kbd
+                      className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: recording ? 'var(--hub-accent-soft)' : 'var(--hub-surface)',
+                        borderColor: recording ? 'var(--hub-accent)' : 'var(--hub-border)',
+                        color: recording ? 'var(--hub-accent)' : 'var(--hub-ink-muted)',
+                      }}
+                    >
+                      {recording ? 'Tuşa bas…' : entry.value}
+                    </kbd>
+                  </button>
+                );
+              })}
+            </div>
             {shortcutFeedback && (
-              <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
                 {shortcutFeedback}
-              </p>
-            )}
-
-            <label className="mt-4 block text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
-              Ekran Görüntüsü → Not & Pano
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setRecordingScreenshot(true);
-                setScreenshotFeedback(null);
-              }}
-              onKeyDown={(e) => void handleScreenshotKeyDown(e)}
-              onBlur={() => setRecordingScreenshot(false)}
-              className="mt-2 flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs font-medium transition-colors"
-              style={{
-                borderColor: recordingScreenshot ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
-                backgroundColor: 'var(--hub-sidebar)',
-                color: 'var(--hub-ink)',
-              }}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Camera size={14} style={{ color: 'var(--hub-accent)' }} />
-                <span>{recordingScreenshot ? 'Tuşa bas (ör. F3, F9)…' : settings.screenshotShortcut}</span>
-              </span>
-              <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
-                {recordingScreenshot ? 'Esc: iptal' : 'Değiştir'}
-              </span>
-            </button>
-            {screenshotFeedback && (
-              <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
-                {screenshotFeedback}
               </p>
             )}
           </section>

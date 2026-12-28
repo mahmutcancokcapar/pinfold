@@ -16,6 +16,8 @@ import pinfoldLogo from '@/assets/pinfold-logo.png';
 
 interface HubTitlebarProps {
   missedCount: number;
+  clipboardShortcut: string;
+  gatherShortcut: string;
   onOpenMissedReminders: () => void;
   onOpenQuickCapture: () => void;
   onCaptureScreenshot: () => void;
@@ -27,6 +29,8 @@ interface HubTitlebarProps {
 
 export function HubTitlebar({
   missedCount,
+  clipboardShortcut,
+  gatherShortcut,
   onOpenMissedReminders,
   onOpenQuickCapture,
   onCaptureScreenshot,
@@ -102,7 +106,7 @@ export function HubTitlebar({
 
         <button
           type="button"
-          title="Pano Geçmişi (Alt+V)"
+          title={`Pano Geçmişi (${clipboardShortcut})`}
           onClick={onOpenClipboard}
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
@@ -112,7 +116,7 @@ export function HubTitlebar({
 
         <button
           type="button"
-          title="Açık Not Pencerelerini Topla (Alt+Shift+G)"
+          title={`Açık Not Pencerelerini Topla (${gatherShortcut})`}
           onClick={onGatherWindows}
           className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
