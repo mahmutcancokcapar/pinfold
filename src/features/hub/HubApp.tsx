@@ -296,7 +296,7 @@ export function HubApp() {
             <button
               type="button"
               onClick={() => void handleCreateNote()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-all hover:brightness-105 active:scale-[0.99]"
+              className="flex w-full items-center justify-center gap-2 rounded-md px-3.5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-all hover:brightness-105 active:scale-[0.99]"
               style={{ backgroundColor: 'var(--hub-accent)' }}
             >
               <Plus size={16} weight="bold" />
@@ -312,7 +312,7 @@ export function HubApp() {
                     key={item.id}
                     type="button"
                     onClick={() => setView(item.id)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors"
+                    className="flex items-center gap-2.5 rounded-md px-3 py-2 text-[13.5px] font-medium transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--hub-surface)' : 'transparent',
                       color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
@@ -394,7 +394,7 @@ export function HubApp() {
                         key={item.name}
                         type="button"
                         onClick={() => setTagFilter(active ? null : item.name)}
-                        className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors"
+                        className="flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors"
                         style={{
                           backgroundColor: active ? 'var(--hub-surface)' : 'transparent',
                           color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
@@ -414,7 +414,7 @@ export function HubApp() {
           </div>
 
           <div
-            className="mt-4 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2"
+            className="mt-4 flex items-center justify-between gap-2 rounded-md border px-2.5 py-2"
             style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-surface)' }}
           >
             <div className="min-w-0">
@@ -427,7 +427,7 @@ export function HubApp() {
               type="button"
               title="Çıkış Yap"
               onClick={() => void handleLogout()}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{ color: 'var(--hub-ink-muted)' }}
             >
               <SignOut size={15} />
@@ -441,7 +441,7 @@ export function HubApp() {
             style={{ borderColor: 'var(--hub-border)' }}
           >
             <div
-              className="flex max-w-md flex-1 items-center gap-2 rounded-xl border px-3 py-2 transition-colors focus-within:border-[var(--hub-accent)]"
+              className="flex max-w-md flex-1 items-center gap-2 rounded-md border px-3 py-2 transition-colors focus-within:border-[var(--hub-accent)]"
               style={{
                 backgroundColor: 'var(--hub-surface)',
                 borderColor: 'var(--hub-border)',
@@ -474,7 +474,7 @@ export function HubApp() {
                 <button
                   type="button"
                   onClick={() => void pinfoldApi.emptyTrash()}
-                  className="rounded-xl px-3 py-1.5 text-xs font-medium transition-colors"
+                  className="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
                   style={{
                     backgroundColor: 'var(--hub-danger-soft)',
                     color: 'var(--hub-danger)',
@@ -485,7 +485,7 @@ export function HubApp() {
               )}
 
               <div
-                className="flex items-center rounded-xl border p-0.5"
+                className="flex items-center rounded-md border p-0.5"
                 style={{
                   backgroundColor: 'var(--hub-surface)',
                   borderColor: 'var(--hub-border)',
@@ -495,7 +495,7 @@ export function HubApp() {
                   type="button"
                   title="Kart Görünümü"
                   onClick={() => handleSetLayout('grid')}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
+                  className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
                   style={{
                     backgroundColor: settings.hubLayout === 'grid' ? 'var(--hub-sidebar)' : 'transparent',
                     color: settings.hubLayout === 'grid' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
@@ -507,7 +507,7 @@ export function HubApp() {
                   type="button"
                   title="Liste Görünümü"
                   onClick={() => handleSetLayout('list')}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
+                  className="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
                   style={{
                     backgroundColor: settings.hubLayout === 'list' ? 'var(--hub-sidebar)' : 'transparent',
                     color: settings.hubLayout === 'list' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
@@ -523,7 +523,7 @@ export function HubApp() {
             {loading ? null : notes.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <div
-                  className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
+                  className="mb-3 flex h-12 w-12 items-center justify-center rounded-md"
                   style={{ backgroundColor: 'var(--hub-sidebar)', color: 'var(--hub-accent)' }}
                 >
                   <NoteBlank size={24} weight="duotone" />
@@ -548,7 +548,7 @@ export function HubApp() {
                   <button
                     type="button"
                     onClick={() => void handleCreateNote()}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-all hover:brightness-105"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-semibold text-white transition-all hover:brightness-105"
                     style={{ backgroundColor: 'var(--hub-accent)' }}
                   >
                     <Plus size={14} />

@@ -9,7 +9,7 @@ interface ColorPickerPopoverProps {
 export function ColorPickerPopover({ current, onSelect }: ColorPickerPopoverProps) {
   return (
     <div
-      className="flex items-center gap-1.5 rounded-xl border p-2"
+      className="flex items-center gap-1.5 rounded-md border p-2"
       style={{
         backgroundColor: 'var(--hub-surface)',
         borderColor: 'var(--hub-border)',

@@ -84,7 +84,7 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
           type="button"
           disabled={installing}
           onClick={() => void handleInstall()}
-          className="rounded-lg px-3 py-1 font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+          className="rounded-md px-3 py-1 font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
           style={{ backgroundColor: 'var(--hub-accent)' }}
         >
           {installing ? 'Yedekleniyor ve kuruluyor…' : 'Güncelle'}
@@ -93,7 +93,7 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
           type="button"
           disabled={installing}
           onClick={() => setAvailableUpdate(null)}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
           <span>Sonra</span>

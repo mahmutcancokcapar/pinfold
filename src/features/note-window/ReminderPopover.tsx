@@ -54,7 +54,7 @@ export function ReminderPopover({
 
   return (
     <div
-      className="flex w-64 flex-col gap-2.5 rounded-xl border p-3 text-xs"
+      className="flex w-64 flex-col gap-2.5 rounded-md border p-3 text-xs"
       style={{
         backgroundColor: 'var(--hub-surface)',
         borderColor: 'var(--hub-border)',
@@ -82,7 +82,7 @@ export function ReminderPopover({
         <button
           type="button"
           onClick={() => void scheduleOffset(15)}
-          className="rounded-lg border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
+          className="rounded-md border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
           style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-sidebar)' }}
         >
           +15 dk
@@ -90,7 +90,7 @@ export function ReminderPopover({
         <button
           type="button"
           onClick={() => void scheduleOffset(60)}
-          className="rounded-lg border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
+          className="rounded-md border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
           style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-sidebar)' }}
         >
           +1 saat
@@ -98,7 +98,7 @@ export function ReminderPopover({
         <button
           type="button"
           onClick={() => void scheduleTomorrowMorning()}
-          className="rounded-lg border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
+          className="rounded-md border px-2 py-1.5 text-[11px] font-medium hover:opacity-85"
           style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-sidebar)' }}
         >
           Yarın 09:00
@@ -110,14 +110,14 @@ export function ReminderPopover({
           type="datetime-local"
           value={dateTimeValue}
           onChange={(e) => setDateTimeValue(e.target.value)}
-          className="w-full rounded-lg border bg-transparent px-2 py-1.5 text-[11.5px] outline-none"
+          className="w-full rounded-md border bg-transparent px-2 py-1.5 text-[11.5px] outline-none"
           style={{ borderColor: 'var(--hub-border-strong)', color: 'var(--hub-ink)' }}
         />
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => void handleCustomSave()}
-            className="flex-1 rounded-lg py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+            className="flex-1 rounded-md py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
             style={{ backgroundColor: 'var(--hub-accent)' }}
           >
             Kaydet
@@ -130,7 +130,7 @@ export function ReminderPopover({
                 await onDismiss(activeReminder.id);
                 onClose();
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-lg"
+              className="flex h-7 w-7 items-center justify-center rounded-md"
               style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
             >
               <Trash size={14} />

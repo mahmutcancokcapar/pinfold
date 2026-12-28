@@ -33,7 +33,7 @@ export function MissedRemindersModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border"
+        className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-md border"
         style={{
           backgroundColor: 'var(--hub-surface)',
           borderColor: 'var(--hub-border)',
@@ -64,7 +64,7 @@ export function MissedRemindersModal({
             <div
               key={item.reminder.id}
               data-note-color={item.noteColor}
-              className="paper-surface flex flex-col gap-2.5 rounded-xl border p-3.5"
+              className="paper-surface flex flex-col gap-2.5 rounded-md border p-3.5"
               style={{
                 backgroundColor: 'var(--note-bg)',
                 borderColor: 'var(--note-border)',
@@ -86,7 +86,7 @@ export function MissedRemindersModal({
                 <button
                   type="button"
                   onClick={() => onOpenNote(item.reminder.noteId)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium hover:bg-black/8 dark:hover:bg-white/12"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium hover:bg-black/8 dark:hover:bg-white/12"
                   style={{ color: 'var(--note-accent)' }}
                 >
                   <ArrowSquareOut size={13} />
@@ -98,7 +98,7 @@ export function MissedRemindersModal({
                 <button
                   type="button"
                   onClick={() => void onSnooze(item.reminder.id, 15)}
-                  className="rounded-lg border px-2.5 py-1 text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                  className="rounded-md border px-2.5 py-1 text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ borderColor: 'var(--note-border)' }}
                 >
                   +15 dk Ertele
@@ -106,7 +106,7 @@ export function MissedRemindersModal({
                 <button
                   type="button"
                   onClick={() => void onSnooze(item.reminder.id, 60)}
-                  className="rounded-lg border px-2.5 py-1 text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                  className="rounded-md border px-2.5 py-1 text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ borderColor: 'var(--note-border)' }}
                 >
                   +1 saat Ertele
@@ -114,7 +114,7 @@ export function MissedRemindersModal({
                 <button
                   type="button"
                   onClick={() => void onComplete(item.reminder.id)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold text-white"
                   style={{ backgroundColor: 'var(--note-accent)' }}
                 >
                   <Check size={12} />

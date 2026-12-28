@@ -61,7 +61,7 @@ export function ShortcutsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border"
+        className="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-md border"
         style={{
           backgroundColor: 'var(--hub-surface)',
           borderColor: 'var(--hub-border)',
@@ -100,7 +100,7 @@ export function ShortcutsModal({
                 {section.items.map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between gap-4 rounded-xl px-3 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-4 rounded-md px-3 py-1.5 text-xs"
                     style={{ backgroundColor: 'var(--hub-sidebar)' }}
                   >
                     <span>{item.label}</span>

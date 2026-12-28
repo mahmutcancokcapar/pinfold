@@ -8,7 +8,7 @@ export function OpacityPopover({ value, onChange }: OpacityPopoverProps) {
 
   return (
     <div
-      className="flex w-48 flex-col gap-1.5 rounded-xl border p-2.5"
+      className="flex w-48 flex-col gap-1.5 rounded-md border p-2.5"
       style={{
         backgroundColor: 'var(--hub-surface)',
         borderColor: 'var(--hub-border)',

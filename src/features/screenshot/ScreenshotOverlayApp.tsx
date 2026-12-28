@@ -477,7 +477,7 @@ export function ScreenshotOverlayApp() {
 
       {phase === 'selecting' && !dragStart && (
         <div
-          className="fixed top-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-2xl border px-4 py-2 text-xs font-medium"
+          className="fixed top-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md border px-4 py-2 text-xs font-medium"
           style={{
             backgroundColor: 'rgba(28, 26, 23, 0.92)',
             borderColor: 'rgba(255, 255, 255, 0.14)',
@@ -489,7 +489,7 @@ export function ScreenshotOverlayApp() {
           <button
             type="button"
             onClick={handleSelectFullScreen}
-            className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-300 transition-colors hover:bg-amber-500/30"
+            className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2.5 py-1 text-amber-300 transition-colors hover:bg-amber-500/30"
           >
             <ArrowsOut size={13.5} />
             <span>Tam Ekran</span>
@@ -497,7 +497,7 @@ export function ScreenshotOverlayApp() {
           <button
             type="button"
             onClick={() => void pinfoldApi.cancelScreenshotOverlay()}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-neutral-300 hover:bg-white/10"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"
           >
             <X size={13} />
             <span>İptal (Esc)</span>
@@ -548,7 +548,7 @@ export function ScreenshotOverlayApp() {
 
       {phase === 'annotating' && selection && (
         <div
-          className="fixed z-20 flex flex-wrap items-center gap-1.5 rounded-2xl border px-2.5 py-1.5"
+          className="fixed z-20 flex flex-wrap items-center gap-1.5 rounded-md border px-2.5 py-1.5"
           style={{
             top: toolbarTop,
             left: toolbarLeft,
@@ -567,7 +567,7 @@ export function ScreenshotOverlayApp() {
                 type="button"
                 title={item.label}
                 onClick={() => setTool(item.id)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+                className="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
                 style={{
                   backgroundColor: active ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
                   color: active ? '#fcd34d' : '#d6d3cd',
@@ -603,7 +603,7 @@ export function ScreenshotOverlayApp() {
             title="Geri Al (Ctrl+Z)"
             disabled={annotations.length === 0}
             onClick={() => setAnnotations((prev) => prev.slice(0, -1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10 disabled:opacity-35"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10 disabled:opacity-35"
           >
             <ArrowCounterClockwise size={15.5} />
           </button>
@@ -612,7 +612,7 @@ export function ScreenshotOverlayApp() {
             type="button"
             title="Bölgeyi Yeniden Seç"
             onClick={handleReselect}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
           >
             <Crop size={15} />
           </button>
@@ -621,7 +621,7 @@ export function ScreenshotOverlayApp() {
             type="button"
             title="İptal (Esc)"
             onClick={() => void pinfoldApi.cancelScreenshotOverlay()}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
           >
             <X size={15} />
           </button>
@@ -630,7 +630,7 @@ export function ScreenshotOverlayApp() {
             type="button"
             disabled={committing}
             onClick={() => void handleCommit()}
-            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-xl bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
           >
             <Check size={14} />
             <span>{committing ? 'Kaydediliyor…' : 'Nota & Panoya Kaydet'}</span>

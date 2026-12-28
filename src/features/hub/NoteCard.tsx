@@ -179,7 +179,7 @@ export function NoteCard({
         onClick={() => {
           if (!isTrash) onOpen(note.id);
         }}
-        className="paper-surface group flex cursor-pointer items-center justify-between gap-4 rounded-xl border px-4 py-3 transition-all duration-150 hover:-translate-y-px"
+        className="paper-surface group flex cursor-pointer items-center justify-between gap-4 rounded-md border px-4 py-3 transition-all duration-150 hover:-translate-y-px"
         style={{
           backgroundColor: 'var(--note-bg)',
           borderColor: 'var(--note-border)',
@@ -223,7 +223,7 @@ export function NoteCard({
       onClick={() => {
         if (!isTrash) onOpen(note.id);
       }}
-      className="paper-surface group flex h-52 cursor-pointer flex-col justify-between rounded-2xl border p-4 transition-all duration-150 hover:-translate-y-0.5"
+      className="paper-surface group flex h-52 cursor-pointer flex-col justify-between rounded-md border p-4 transition-all duration-150 hover:-translate-y-0.5"
       style={{
         backgroundColor: 'var(--note-bg)',
         borderColor: 'var(--note-border)',

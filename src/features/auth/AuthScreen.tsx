@@ -178,7 +178,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             <div className="relative mx-auto h-56 w-full max-w-[280px]">
               <div
                 data-note-color="sage"
-                className="paper-surface absolute top-6 right-0 w-48 rotate-[4deg] rounded-2xl border p-3.5 transition-transform duration-500 hover:rotate-[2deg]"
+                className="paper-surface absolute top-6 right-0 w-48 rotate-[4deg] rounded-md border p-3.5 transition-transform duration-500 hover:rotate-[2deg]"
                 style={{
                   backgroundColor: 'var(--note-bg)',
                   borderColor: 'var(--note-border)',
@@ -197,7 +197,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
               <div
                 data-note-color="butter"
-                className="paper-surface absolute top-0 left-0 w-52 -rotate-[3deg] rounded-2xl border p-4 transition-transform duration-500 hover:-rotate-[1deg]"
+                className="paper-surface absolute top-0 left-0 w-52 -rotate-[3deg] rounded-md border p-4 transition-transform duration-500 hover:-rotate-[1deg]"
                 style={{
                   backgroundColor: 'var(--note-bg)',
                   borderColor: 'var(--note-border)',
@@ -253,7 +253,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           {pendingRecovery ? (
             <div className="mx-auto w-full max-w-md">
               <div
-                className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-2xl"
+                className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-md"
                 style={{ backgroundColor: 'var(--hub-accent-soft)', color: 'var(--hub-accent)' }}
               >
                 <Key size={22} weight="duotone" />
@@ -265,7 +265,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               </p>
 
               <div
-                className="mt-6 flex items-center justify-between rounded-2xl border px-4 py-3.5"
+                className="mt-6 flex items-center justify-between rounded-md border px-4 py-3.5"
                 style={{
                   backgroundColor: 'var(--hub-surface)',
                   borderColor: 'var(--hub-border-strong)',
@@ -277,7 +277,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={() => void handleCopyCode()}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ color: 'var(--hub-accent)' }}
                 >
                   {copied ? <Check size={14} /> : <Copy size={14} />}
@@ -288,7 +288,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               <button
                 type="button"
                 onClick={() => onAuthenticated(pendingRecovery.account)}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-all hover:brightness-105 active:scale-[0.99]"
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold text-white transition-all hover:brightness-105 active:scale-[0.99]"
                 style={{
                   background: 'linear-gradient(135deg, #e58e3c 0%, #d95b43 100%)',
                 }}
@@ -325,7 +325,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Örn. Kurtuluş"
                       maxLength={48}
-                      className="w-full rounded-xl border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
+                      className="w-full rounded-md border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
                       style={{
                         backgroundColor: 'var(--hub-surface)',
                         borderColor: 'var(--hub-border)',
@@ -349,7 +349,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="kullaniciadi"
                     autoComplete="username"
-                    className="w-full rounded-xl border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
+                    className="w-full rounded-md border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
                     style={{
                       backgroundColor: 'var(--hub-surface)',
                       borderColor: 'var(--hub-border)',
@@ -371,7 +371,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                       value={recoveryCodeInput}
                       onChange={(e) => setRecoveryCodeInput(e.target.value)}
                       placeholder="PF-XXXX-XXXX-XXXX"
-                      className="w-full rounded-xl border px-3.5 py-2.5 font-mono text-[14px] uppercase transition-colors outline-none select-text focus:border-[#e58e3c]"
+                      className="w-full rounded-md border px-3.5 py-2.5 font-mono text-[14px] uppercase transition-colors outline-none select-text focus:border-[#e58e3c]"
                       style={{
                         backgroundColor: 'var(--hub-surface)',
                         borderColor: 'var(--hub-border)',
@@ -406,7 +406,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-xl border py-2.5 pr-10 pl-3.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
+                      className="w-full rounded-md border py-2.5 pr-10 pl-3.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
                       style={{
                         backgroundColor: 'var(--hub-surface)',
                         borderColor: 'var(--hub-border)',
@@ -439,7 +439,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-xl border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
+                      className="w-full rounded-md border px-3.5 py-2.5 text-[14px] transition-colors outline-none select-text focus:border-[#e58e3c]"
                       style={{
                         backgroundColor: 'var(--hub-surface)',
                         borderColor: 'var(--hub-border)',
@@ -450,7 +450,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
                 {error && (
                   <p
-                    className="rounded-xl px-3 py-2 text-xs font-medium"
+                    className="rounded-md px-3 py-2 text-xs font-medium"
                     style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
                   >
                     {error}
@@ -460,7 +460,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[14px] font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-50"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md py-2.5 text-[14px] font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-50"
                   style={{
                     background: 'linear-gradient(135deg, #e58e3c 0%, #d95b43 100%)',
                   }}

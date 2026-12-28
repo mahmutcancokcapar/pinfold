@@ -137,7 +137,7 @@ export function QuickCaptureApp() {
           type="button"
           disabled={!text.trim() || saving}
           onClick={() => void handleSave()}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-40"
           style={{ backgroundColor: 'var(--note-accent)' }}
         >
           <span>Kaydet</span>

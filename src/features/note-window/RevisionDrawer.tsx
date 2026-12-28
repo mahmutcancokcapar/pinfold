@@ -116,7 +116,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
                     key={rev.id}
                     type="button"
                     onClick={() => setSelectedId(rev.id)}
-                    className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition-colors"
+                    className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[11.5px] transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--hub-accent-soft)' : 'transparent',
                       color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
@@ -134,7 +134,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
             <div className="flex min-h-0 flex-1 flex-col p-3">
               <div className="text-xs font-semibold">{selected.title.trim() || 'Başlıksız not'}</div>
               <pre
-                className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border p-2.5 text-[12px] leading-relaxed whitespace-pre-wrap select-text"
+                className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-md border p-2.5 text-[12px] leading-relaxed whitespace-pre-wrap select-text"
                 style={{
                   borderColor: 'var(--hub-border)',
                   backgroundColor: 'var(--hub-bg)',
@@ -147,7 +147,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
                 type="button"
                 disabled={restoring}
                 onClick={() => void handleRestore()}
-                className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                className="mt-2.5 flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--hub-accent)' }}
               >
                 <ArrowCounterClockwise size={14} />

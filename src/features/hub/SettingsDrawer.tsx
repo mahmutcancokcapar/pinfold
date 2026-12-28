@@ -303,7 +303,7 @@ export function SettingsDrawer({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold"
                   style={{ backgroundColor: 'var(--hub-accent-soft)', color: 'var(--hub-accent)' }}
                 >
                   <User size={15} />
@@ -318,7 +318,7 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => void onLogout()}
-                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium hover:opacity-90"
+                className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11.5px] font-medium hover:opacity-90"
                 style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
               >
                 <SignOut size={13.5} />
@@ -334,7 +334,7 @@ export function SettingsDrawer({
                     setAccountAction('password');
                     setAccountFeedback(null);
                   }}
-                  className="rounded-lg border px-2.5 py-1 text-[11.5px] font-medium"
+                  className="rounded-md border px-2.5 py-1 text-[11.5px] font-medium"
                   style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
                 >
                   Şifre Değiştir
@@ -347,7 +347,7 @@ export function SettingsDrawer({
                     setDeleteConfirmed(false);
                     setAccountFeedback(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium"
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium"
                   style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
                 >
                   <Trash size={13} />
@@ -364,7 +364,7 @@ export function SettingsDrawer({
                   value={accountCurrentPass}
                   onChange={(e) => setAccountCurrentPass(e.target.value)}
                   placeholder="Mevcut şifre"
-                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
                   style={{ borderColor: 'var(--hub-border-strong)' }}
                 />
                 <input
@@ -373,13 +373,13 @@ export function SettingsDrawer({
                   value={accountNewPass}
                   onChange={(e) => setAccountNewPass(e.target.value)}
                   placeholder="Yeni şifre (en az 6 karakter)"
-                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
                   style={{ borderColor: 'var(--hub-border-strong)' }}
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white"
                     style={{ backgroundColor: 'var(--hub-accent)' }}
                   >
                     Güncelle
@@ -387,7 +387,7 @@ export function SettingsDrawer({
                   <button
                     type="button"
                     onClick={() => setAccountAction('idle')}
-                    className="rounded-lg px-2 py-1.5 text-xs"
+                    className="rounded-md px-2 py-1.5 text-xs"
                     style={{ color: 'var(--hub-ink-muted)' }}
                   >
                     İptal
@@ -399,7 +399,7 @@ export function SettingsDrawer({
             {accountAction === 'delete' && (
               <form
                 onSubmit={(e) => void handleDeleteAccount(e)}
-                className="flex flex-col gap-2 rounded-xl border p-3"
+                className="flex flex-col gap-2 rounded-md border p-3"
                 style={{ borderColor: 'var(--hub-danger)', backgroundColor: 'var(--hub-danger-soft)' }}
               >
                 <p className="text-[11.5px] font-medium" style={{ color: 'var(--hub-danger)' }}>
@@ -411,7 +411,7 @@ export function SettingsDrawer({
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
                   placeholder="Onaylamak için şifreni gir"
-                  className="rounded-lg border bg-white/70 px-2.5 py-1.5 text-xs outline-none select-text dark:bg-black/30"
+                  className="rounded-md border bg-white/70 px-2.5 py-1.5 text-xs outline-none select-text dark:bg-black/30"
                   style={{ borderColor: 'var(--hub-danger)', color: 'var(--hub-ink)' }}
                 />
                 <label className="flex cursor-pointer items-start gap-2 text-[11px]" style={{ color: 'var(--hub-ink)' }}>
@@ -427,7 +427,7 @@ export function SettingsDrawer({
                   <button
                     type="submit"
                     disabled={!deleteConfirmed || !deletePassword}
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
                     style={{ backgroundColor: 'var(--hub-danger)' }}
                   >
                     Kalıcı Olarak Sil
@@ -435,7 +435,7 @@ export function SettingsDrawer({
                   <button
                     type="button"
                     onClick={() => setAccountAction('idle')}
-                    className="rounded-lg px-2 py-1.5 text-xs"
+                    className="rounded-md px-2 py-1.5 text-xs"
                     style={{ color: 'var(--hub-ink)' }}
                   >
                     İptal
@@ -456,7 +456,7 @@ export function SettingsDrawer({
               Tema
             </label>
             <div
-              className="mt-2 grid grid-cols-3 gap-1 rounded-xl p-1"
+              className="mt-2 grid grid-cols-3 gap-1 rounded-md p-1"
               style={{ backgroundColor: 'var(--hub-sidebar)' }}
             >
               {THEME_OPTIONS.map((option) => {
@@ -466,7 +466,7 @@ export function SettingsDrawer({
                     key={option.value}
                     type="button"
                     onClick={() => void onUpdate({ theme: option.value })}
-                    className="rounded-lg py-1.5 text-xs font-medium transition-colors"
+                    className="rounded-md py-1.5 text-xs font-medium transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--hub-surface)' : 'transparent',
                       color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
@@ -532,7 +532,7 @@ export function SettingsDrawer({
               }}
               onKeyDown={(e) => void handleShortcutKeyDown(e)}
               onBlur={() => setRecordingShortcut(false)}
-              className="mt-2 flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-colors"
+              className="mt-2 flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs font-medium transition-colors"
               style={{
                 borderColor: recordingShortcut ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
                 backgroundColor: 'var(--hub-sidebar)',
@@ -564,7 +564,7 @@ export function SettingsDrawer({
               }}
               onKeyDown={(e) => void handleScreenshotKeyDown(e)}
               onBlur={() => setRecordingScreenshot(false)}
-              className="mt-2 flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-colors"
+              className="mt-2 flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs font-medium transition-colors"
               style={{
                 borderColor: recordingScreenshot ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
                 backgroundColor: 'var(--hub-sidebar)',
@@ -603,7 +603,7 @@ export function SettingsDrawer({
                   <button
                     type="button"
                     onClick={() => setPinMode('setup')}
-                    className="rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white"
                     style={{ backgroundColor: 'var(--hub-accent)' }}
                   >
                     PIN Oluştur
@@ -613,7 +613,7 @@ export function SettingsDrawer({
                     <button
                       type="button"
                       onClick={() => setPinMode('change')}
-                      className="rounded-xl border px-3 py-1.5 text-xs font-medium"
+                      className="rounded-md border px-3 py-1.5 text-xs font-medium"
                       style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
                     >
                       PIN Değiştir
@@ -621,7 +621,7 @@ export function SettingsDrawer({
                     <button
                       type="button"
                       onClick={() => setPinMode('recover')}
-                      className="rounded-xl border px-3 py-1.5 text-xs font-medium"
+                      className="rounded-md border px-3 py-1.5 text-xs font-medium"
                       style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
                     >
                       Kurtarma Koduyla Sıfırla
@@ -637,7 +637,7 @@ export function SettingsDrawer({
                     value={currentPin}
                     onChange={(e) => setCurrentPin(e.target.value)}
                     placeholder="Mevcut PIN"
-                    className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                    className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
                     style={{ borderColor: 'var(--hub-border-strong)' }}
                   />
                 )}
@@ -647,7 +647,7 @@ export function SettingsDrawer({
                     value={recoveryInput}
                     onChange={(e) => setRecoveryInput(e.target.value)}
                     placeholder="Kurtarma kodu (PF-XXXX-XXXX-XXXX)"
-                    className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs uppercase outline-none select-text"
+                    className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs uppercase outline-none select-text"
                     style={{ borderColor: 'var(--hub-border-strong)' }}
                   />
                 )}
@@ -656,13 +656,13 @@ export function SettingsDrawer({
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value)}
                   placeholder="Yeni PIN (4–12 karakter)"
-                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  className="rounded-md border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
                   style={{ borderColor: 'var(--hub-border-strong)' }}
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-white"
                     style={{ backgroundColor: 'var(--hub-accent)' }}
                   >
                     Kaydet
@@ -670,7 +670,7 @@ export function SettingsDrawer({
                   <button
                     type="button"
                     onClick={() => setPinMode('idle')}
-                    className="rounded-lg px-2.5 py-1.5 text-xs"
+                    className="rounded-md px-2.5 py-1.5 text-xs"
                     style={{ color: 'var(--hub-ink-muted)' }}
                   >
                     İptal
@@ -681,7 +681,7 @@ export function SettingsDrawer({
 
             {generatedRecovery && (
               <div
-                className="rounded-xl border p-2.5 text-xs"
+                className="rounded-md border p-2.5 text-xs"
                 style={{ backgroundColor: 'var(--hub-accent-soft)', borderColor: 'var(--hub-border)' }}
               >
                 <div className="text-[11px] font-medium">Tek seferlik kurtarma kodun:</div>
@@ -702,7 +702,7 @@ export function SettingsDrawer({
               <select
                 value={settings.autoLockMinutes}
                 onChange={(e) => void onUpdate({ autoLockMinutes: Number(e.target.value) })}
-                className="rounded-lg border px-2 py-1 text-xs outline-none"
+                className="rounded-md border px-2 py-1 text-xs outline-none"
                 style={{
                   borderColor: 'var(--hub-border-strong)',
                   backgroundColor: 'var(--hub-sidebar)',
@@ -793,7 +793,7 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => void handleExportBackup()}
-                className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
+                className="flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
                 style={{
                   borderColor: 'var(--hub-border-strong)',
                   backgroundColor: 'var(--hub-sidebar)',
@@ -806,7 +806,7 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => void handleImportBackup()}
-                className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
+                className="flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90"
                 style={{
                   borderColor: 'var(--hub-border-strong)',
                   backgroundColor: 'var(--hub-sidebar)',
@@ -829,7 +829,7 @@ export function SettingsDrawer({
               type="button"
               disabled={checking}
               onClick={() => void handleCheckUpdate()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90 disabled:opacity-50"
               style={{
                 borderColor: 'var(--hub-border-strong)',
                 backgroundColor: 'var(--hub-sidebar)',
