@@ -194,11 +194,9 @@ export function ScreenshotOverlayApp() {
       const mapped: Annotation =
         ann.type === 'arrow' || ann.type === 'rect'
           ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
-          : ann.type === 'pen' || ann.type === 'highlighter'
+          : ann.type === 'pen' || ann.type === 'highlighter' || ann.type === 'blur'
             ? { ...ann, points: ann.points.map(mapPt) }
-            : ann.type === 'blur'
-              ? { type: 'blur', start: mapPt(ann.start), end: mapPt(ann.end) }
-              : { ...ann, pos: mapPt(ann.pos) };
+            : { ...ann, pos: mapPt(ann.pos) };
 
       renderAnnotation(
         ctx,
@@ -329,6 +327,7 @@ export function ScreenshotOverlayApp() {
         if (
           tool !== 'pen' &&
           tool !== 'highlighter' &&
+          tool !== 'blur' &&
           hitTestAnnotation(pt, selectedAnn, ctx)
         ) {
           event.preventDefault();
@@ -391,7 +390,7 @@ export function ScreenshotOverlayApp() {
     } else if (tool === 'highlighter') {
       setDraftAnnotation({ type: 'highlighter', color, points: [pt] });
     } else if (tool === 'blur') {
-      setDraftAnnotation({ type: 'blur', start: pt, end: pt });
+      setDraftAnnotation({ type: 'blur', points: [pt] });
     }
   };
 
@@ -443,13 +442,13 @@ export function ScreenshotOverlayApp() {
     }
 
     if (draftAnnotation) {
-      if (
-        draftAnnotation.type === 'arrow' ||
-        draftAnnotation.type === 'rect' ||
+      if (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') {
+        setDraftAnnotation({ ...draftAnnotation, end: pt });
+      } else if (
+        draftAnnotation.type === 'pen' ||
+        draftAnnotation.type === 'highlighter' ||
         draftAnnotation.type === 'blur'
       ) {
-        setDraftAnnotation({ ...draftAnnotation, end: pt });
-      } else if (draftAnnotation.type === 'pen' || draftAnnotation.type === 'highlighter') {
         setDraftAnnotation({ ...draftAnnotation, points: [...draftAnnotation.points, pt] });
       }
       return;
@@ -468,6 +467,7 @@ export function ScreenshotOverlayApp() {
           if (
             tool !== 'pen' &&
             tool !== 'highlighter' &&
+            tool !== 'blur' &&
             hitTestAnnotation(pt, selectedAnn, ctx)
           ) {
             setHoverCursor('move');
@@ -502,9 +502,7 @@ export function ScreenshotOverlayApp() {
 
     if (draftAnnotation) {
       const isTinyDrag =
-        (draftAnnotation.type === 'arrow' ||
-          draftAnnotation.type === 'rect' ||
-          draftAnnotation.type === 'blur') &&
+        (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') &&
         Math.hypot(
           draftAnnotation.end.x - draftAnnotation.start.x,
           draftAnnotation.end.y - draftAnnotation.start.y,
@@ -512,11 +510,7 @@ export function ScreenshotOverlayApp() {
       if (!isTinyDrag) {
         setAnnotations((prev) => {
           const next = [...prev, draftAnnotation];
-          if (
-            draftAnnotation.type === 'arrow' ||
-            draftAnnotation.type === 'rect' ||
-            draftAnnotation.type === 'blur'
-          ) {
+          if (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') {
             setSelectedIndex(next.length - 1);
           }
           return next;

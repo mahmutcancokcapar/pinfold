@@ -17,7 +17,7 @@ export type Annotation =
   | { type: 'rect'; color: string; start: Point; end: Point }
   | { type: 'pen'; color: string; points: Point[] }
   | { type: 'highlighter'; color: string; points: Point[] }
-  | { type: 'blur'; start: Point; end: Point }
+  | { type: 'blur'; points: Point[] }
   | { type: 'text'; color: string; pos: Point; text: string; fontSize: number };
 
 export type HandleId = 'start' | 'end' | 'nw' | 'ne' | 'sw' | 'se' | 'text-se';
@@ -72,7 +72,7 @@ export function getAnnotationHandles(
       { id: 'end', x: ann.end.x, y: ann.end.y, cursor: 'grab' },
     ];
   }
-  if (ann.type === 'rect' || ann.type === 'blur') {
+  if (ann.type === 'rect') {
     const r = normalizeRect(ann.start, ann.end);
     return [
       { id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' },
@@ -133,10 +133,6 @@ export function hitTestAnnotation(
       pt.y < r.y + r.h - pad;
     return !inInner;
   }
-  if (ann.type === 'blur') {
-    const r = normalizeRect(ann.start, ann.end);
-    return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
-  }
   if (ann.type === 'text') {
     const box = measureTextBox(ctx, ann.text, ann.fontSize);
     return (
@@ -146,7 +142,11 @@ export function hitTestAnnotation(
       pt.y <= ann.pos.y + box.h + 4
     );
   }
-  const threshold = ann.type === 'highlighter' ? 12 : 8;
+  const threshold = ann.type === 'blur' ? 14 : ann.type === 'highlighter' ? 12 : 8;
+  if (ann.points.length === 1) {
+    const p = ann.points[0];
+    return Boolean(p && Math.hypot(pt.x - p.x, pt.y - p.y) <= threshold);
+  }
   for (let i = 1; i < ann.points.length; i += 1) {
     const a = ann.points[i - 1];
     const b = ann.points[i];
@@ -158,7 +158,7 @@ export function hitTestAnnotation(
 }
 
 export function translateAnnotation(ann: Annotation, dx: number, dy: number): Annotation {
-  if (ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'blur') {
+  if (ann.type === 'arrow' || ann.type === 'rect') {
     return {
       ...ann,
       start: { x: ann.start.x + dx, y: ann.start.y + dy },
@@ -186,7 +186,7 @@ export function resizeAnnotation(
   if (origin.type === 'arrow') {
     return handle === 'start' ? { ...origin, start: pt } : { ...origin, end: pt };
   }
-  if (origin.type === 'rect' || origin.type === 'blur') {
+  if (origin.type === 'rect') {
     const r = normalizeRect(origin.start, origin.end);
     const left = r.x;
     const right = r.x + r.w;
@@ -246,37 +246,91 @@ function drawArrow(
   ctx.restore();
 }
 
-function drawPixelatedBlur(
+function drawPixelatedBlurStroke(
   ctx: CanvasRenderingContext2D,
   sourceImg: HTMLImageElement,
-  start: Point,
-  end: Point,
+  points: Point[],
+  scale: number,
   imgScaleX: number,
   imgScaleY: number,
   offsetX: number,
   offsetY: number,
 ) {
-  const rect = normalizeRect(start, end);
-  if (rect.w < 4 || rect.h < 4) return;
+  if (points.length === 0) return;
+
+  const brushWidth = 24 * scale;
+  const radius = brushWidth / 2;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+
+  const boxX = Math.floor(minX - radius - 2);
+  const boxY = Math.floor(minY - radius - 2);
+  const boxW = Math.ceil(maxX - minX + brushWidth + 4);
+  const boxH = Math.ceil(maxY - minY + brushWidth + 4);
+  if (boxW < 2 || boxH < 2) return;
 
   const blockSize = Math.max(8, Math.round(12 * ((imgScaleX + imgScaleY) / 2)));
-  const sx = (rect.x + offsetX) * imgScaleX;
-  const sy = (rect.y + offsetY) * imgScaleY;
-  const sw = rect.w * imgScaleX;
-  const sh = rect.h * imgScaleY;
+  const sx = (boxX + offsetX) * imgScaleX;
+  const sy = (boxY + offsetY) * imgScaleY;
+  const sw = boxW * imgScaleX;
+  const sh = boxH * imgScaleY;
 
   const tinyW = Math.max(1, Math.round(sw / blockSize));
   const tinyH = Math.max(1, Math.round(sh / blockSize));
-  const temp = document.createElement('canvas');
-  temp.width = tinyW;
-  temp.height = tinyH;
-  const tctx = temp.getContext('2d');
+  const tiny = document.createElement('canvas');
+  tiny.width = tinyW;
+  tiny.height = tinyH;
+  const tctx = tiny.getContext('2d');
   if (!tctx) return;
-
   tctx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, tinyW, tinyH);
+
+  const mask = document.createElement('canvas');
+  mask.width = boxW;
+  mask.height = boxH;
+  const mctx = mask.getContext('2d');
+  if (!mctx) return;
+
+  mctx.fillStyle = '#000000';
+  mctx.strokeStyle = '#000000';
+  mctx.lineWidth = brushWidth;
+  mctx.lineCap = 'round';
+  mctx.lineJoin = 'round';
+
+  if (points.length === 1) {
+    const p = points[0];
+    if (p) {
+      mctx.beginPath();
+      mctx.arc(p.x - boxX, p.y - boxY, radius, 0, Math.PI * 2);
+      mctx.fill();
+    }
+  } else {
+    mctx.beginPath();
+    const first = points[0];
+    if (first) {
+      mctx.moveTo(first.x - boxX, first.y - boxY);
+      for (let i = 1; i < points.length; i += 1) {
+        const pt = points[i];
+        if (pt) mctx.lineTo(pt.x - boxX, pt.y - boxY);
+      }
+    }
+    mctx.stroke();
+  }
+
+  mctx.globalCompositeOperation = 'source-in';
+  mctx.imageSmoothingEnabled = false;
+  mctx.drawImage(tiny, 0, 0, tinyW, tinyH, 0, 0, boxW, boxH);
+
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(temp, 0, 0, tinyW, tinyH, rect.x, rect.y, rect.w, rect.h);
+  ctx.drawImage(mask, boxX, boxY);
   ctx.restore();
 }
 
@@ -321,7 +375,16 @@ export function renderAnnotation(
     ctx.stroke();
     ctx.restore();
   } else if (ann.type === 'blur') {
-    drawPixelatedBlur(ctx, sourceImg, ann.start, ann.end, imgScaleX, imgScaleY, offsetX, offsetY);
+    drawPixelatedBlurStroke(
+      ctx,
+      sourceImg,
+      ann.points,
+      scale,
+      imgScaleX,
+      imgScaleY,
+      offsetX,
+      offsetY,
+    );
   } else if (ann.type === 'text') {
     ctx.save();
     ctx.font = `600 ${Math.round(ann.fontSize * scale)}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
@@ -342,7 +405,7 @@ export function renderSelectionOverlay(ctx: CanvasRenderingContext2D, ann: Annot
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(ann.pos.x - 6, ann.pos.y - 4, box.w + 12, box.h + 8);
     ctx.setLineDash([]);
-  } else if (ann.type === 'rect' || ann.type === 'blur') {
+  } else if (ann.type === 'rect') {
     const r = normalizeRect(ann.start, ann.end);
     ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
     ctx.lineWidth = 1.25;
