@@ -7,7 +7,15 @@ import Placeholder from '@tiptap/extension-placeholder';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import Underline from '@tiptap/extension-underline';
-import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
+import {
+  EditorContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  useEditor,
+  type Editor,
+  type JSONContent,
+  type NodeViewProps,
+} from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
   CheckCircle,
@@ -18,6 +26,7 @@ import {
   TextB,
   TextItalic,
   TextUnderline,
+  X,
 } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
@@ -79,6 +88,45 @@ async function uploadImageFile(noteId: string, file: File): Promise<string | nul
   return convertFileSrc(attachment.fileName, 'pinfold-media');
 }
 
+function NoteImageView({ node, selected, deleteNode }: NodeViewProps) {
+  const src = String(node.attrs.src ?? '');
+  const alt = String(node.attrs.alt ?? '');
+
+  return (
+    <NodeViewWrapper className="group relative my-2 inline-block max-w-full">
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        className="block max-w-full rounded-md border transition-all"
+        style={{
+          margin: 0,
+          borderColor: selected ? 'var(--note-accent)' : 'var(--note-border)',
+          boxShadow: selected ? '0 0 0 2px var(--note-accent)' : 'none',
+        }}
+      />
+      <button
+        type="button"
+        title="Görseli Sil"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          deleteNode();
+        }}
+        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
+      >
+        <X size={13} weight="bold" />
+      </button>
+    </NodeViewWrapper>
+  );
+}
+
+const RemovableImage = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(NoteImageView);
+  },
+});
+
 export function RichNoteEditor({
   noteId,
   initialJson,
@@ -98,7 +146,7 @@ export function RichNoteEditor({
       }),
       Underline,
       Highlight,
-      Image.configure({
+      RemovableImage.configure({
         allowBase64: false,
       }),
       Link.configure({
