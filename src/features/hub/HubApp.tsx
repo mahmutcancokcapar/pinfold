@@ -78,8 +78,8 @@ export function HubApp() {
 
     const unlistenAuth = pinfoldApi.onAuthChanged((nextAccount) => {
       if (!active) return;
-      setAccount(nextAccount);
       if (!nextAccount) {
+        setAccount(null);
         setNotes([]);
         setTags([]);
         setMissedReminders([]);

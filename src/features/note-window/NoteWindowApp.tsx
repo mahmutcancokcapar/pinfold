@@ -494,7 +494,7 @@ export function NoteWindowApp() {
             </button>
           )}
 
-          {!isCollapsed && (
+          {!isCollapsed && !isContentHidden && (
             <button
               type="button"
               title={note.isLocked ? 'Not Kilidini Kaldır' : 'Notu PIN ile Kilitle'}

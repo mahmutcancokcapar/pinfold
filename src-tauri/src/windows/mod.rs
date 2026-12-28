@@ -231,7 +231,7 @@ pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) ->
         .position(safe_x as f64, safe_y as f64)
         .decorations(false)
         .shadow(true)
-        .resizable(true)
+        .resizable(!note.window.is_collapsed)
         .always_on_top(note.window.always_on_top)
         .build()
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
@@ -378,6 +378,7 @@ pub fn set_note_collapsed(
 
     if let Some(window) = app.get_webview_window(&label) {
         let min_h = if collapsed { COLLAPSED_HEIGHT } else { 200.0 };
+        let _ = window.set_resizable(!collapsed);
         let _ = window.set_min_size(Some(tauri::LogicalSize::new(260.0, min_h)));
         let _ = window.set_size(tauri::LogicalSize::new(
             current.window.width as f64,

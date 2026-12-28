@@ -7,7 +7,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import Underline from '@tiptap/extension-underline';
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
   Bold,
@@ -89,6 +89,7 @@ export function RichNoteEditor({
 }: RichNoteEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const editorRef = useRef<Editor | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -126,7 +127,7 @@ export function RichNoteEditor({
         event.preventDefault();
         void uploadImageFile(noteId, file).then((src) => {
           if (src) {
-            editor?.chain().focus().setImage({ src }).run();
+            editorRef.current?.chain().focus().setImage({ src }).run();
           }
         });
         return true;
@@ -140,7 +141,7 @@ export function RichNoteEditor({
         event.preventDefault();
         void uploadImageFile(noteId, imageFile).then((src) => {
           if (src) {
-            editor?.chain().focus().setImage({ src }).run();
+            editorRef.current?.chain().focus().setImage({ src }).run();
           }
         });
         return true;
@@ -157,6 +158,8 @@ export function RichNoteEditor({
       });
     },
   });
+
+  editorRef.current = editor;
 
   useEffect(() => {
     return () => {
