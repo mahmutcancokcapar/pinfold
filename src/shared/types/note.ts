@@ -182,3 +182,22 @@ export interface UpdateSettingsInput {
   defaultOpacity?: number;
   reminderSoundEnabled?: boolean;
 }
+
+export type ClipboardKind = 'text' | 'link' | 'code' | 'color' | 'image';
+
+export interface ClipboardItem {
+  id: string;
+  kind: ClipboardKind;
+  content: string;
+  preview: string;
+  imageFile: string | null;
+  isPinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListClipboardFilter {
+  query?: string;
+  kind?: ClipboardKind;
+  pinnedOnly?: boolean;
+}

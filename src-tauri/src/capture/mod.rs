@@ -57,7 +57,7 @@ impl PendingCaptureState {
     }
 }
 
-fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> AppResult<Vec<u8>> {
+pub(crate) fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> AppResult<Vec<u8>> {
     let mut out = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut out, width, height);
@@ -73,7 +73,7 @@ fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> AppResult<Vec<u8>
     Ok(out)
 }
 
-fn decode_png_to_rgba(png_bytes: &[u8]) -> AppResult<(u32, u32, Vec<u8>)> {
+pub(crate) fn decode_png_to_rgba(png_bytes: &[u8]) -> AppResult<(u32, u32, Vec<u8>)> {
     let mut decoder = png::Decoder::new(Cursor::new(png_bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
     let mut reader = decoder
@@ -103,7 +103,7 @@ fn decode_png_to_rgba(png_bytes: &[u8]) -> AppResult<(u32, u32, Vec<u8>)> {
     Ok((info.width, info.height, rgba))
 }
 
-fn media_url_for_attachment(file_name: &str) -> String {
+pub(crate) fn media_url_for_attachment(file_name: &str) -> String {
     #[cfg(target_os = "windows")]
     {
         format!("http://pinfold-media.localhost/{}", file_name)

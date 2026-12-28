@@ -8,6 +8,7 @@ use crate::windows;
 
 const HUB_TOGGLE_SHORTCUT: &str = "Alt+Shift+H";
 const GATHER_WINDOWS_SHORTCUT: &str = "Alt+Shift+G";
+const CLIPBOARD_SHORTCUT: &str = "Alt+Shift+V";
 
 fn parse_shortcut(raw: &str) -> AppResult<Shortcut> {
     raw.trim()
@@ -74,6 +75,23 @@ fn register_utility_shortcuts(app: &AppHandle) {
                     if let Ok(db) = app_handle.state::<SessionManager>().active_db() {
                         let _ = windows::gather_note_windows(app_handle, &db);
                     }
+                }
+            });
+    }
+
+    if let Ok(clipboard_shortcut) = parse_shortcut(CLIPBOARD_SHORTCUT) {
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(clipboard_shortcut, |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    let handle = app_handle.clone();
+                    std::thread::spawn(move || {
+                        if handle.state::<SessionManager>().current_account().is_some() {
+                            let _ = windows::toggle_clipboard_window(&handle);
+                        } else {
+                            let _ = windows::focus_hub_window(&handle);
+                        }
+                    });
                 }
             });
     }

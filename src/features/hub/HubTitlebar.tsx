@@ -2,6 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   BellRinging,
   Camera,
+  ClipboardText,
   GearSix,
   Keyboard,
   Minus,
@@ -18,6 +19,7 @@ interface HubTitlebarProps {
   onOpenMissedReminders: () => void;
   onOpenQuickCapture: () => void;
   onCaptureScreenshot: () => void;
+  onOpenClipboard: () => void;
   onGatherWindows: () => void;
   onOpenShortcuts: () => void;
   onOpenSettings: () => void;
@@ -28,6 +30,7 @@ export function HubTitlebar({
   onOpenMissedReminders,
   onOpenQuickCapture,
   onCaptureScreenshot,
+  onOpenClipboard,
   onGatherWindows,
   onOpenShortcuts,
   onOpenSettings,
@@ -95,6 +98,16 @@ export function HubTitlebar({
           style={{ color: 'var(--hub-ink-muted)' }}
         >
           <Camera size={15} />
+        </button>
+
+        <button
+          type="button"
+          title="Pano Geçmişi (Alt+Shift+V)"
+          onClick={onOpenClipboard}
+          className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--hub-ink-muted)' }}
+        >
+          <ClipboardText size={15.5} />
         </button>
 
         <button

@@ -6,8 +6,10 @@ import type {
   AppSettings,
   AuthResult,
   BackupImportResult,
+  ClipboardItem,
   CreateNoteInput,
   ExportFormat,
+  ListClipboardFilter,
   ListNotesFilter,
   Note,
   NoteAttachment,
@@ -88,6 +90,17 @@ export const pinfoldApi = {
     invoke<void>('copy_screenshot_to_clipboard', { pngBytes }),
   cancelScreenshotOverlay: () => invoke<void>('cancel_screenshot_overlay'),
   openImageViewer: (src: string) => invoke<void>('open_image_viewer', { src }),
+  openClipboardWindow: () => invoke<void>('open_clipboard_window'),
+  closeClipboardWindow: () => invoke<void>('close_clipboard_window'),
+  listClipboardItems: (filter: ListClipboardFilter = {}) =>
+    invoke<ClipboardItem[]>('list_clipboard_items', { filter }),
+  copyClipboardItem: (id: string) => invoke<void>('copy_clipboard_item', { id }),
+  toggleClipboardPin: (id: string) => invoke<ClipboardItem>('toggle_clipboard_pin', { id }),
+  deleteClipboardItem: (id: string) => invoke<void>('delete_clipboard_item', { id }),
+  clearClipboardHistory: () => invoke<number>('clear_clipboard_history'),
+  convertClipboardToNote: (id: string) => invoke<Note>('convert_clipboard_to_note', { id }),
+  getClipboardPaused: () => invoke<boolean>('get_clipboard_paused'),
+  setClipboardPaused: (paused: boolean) => invoke<boolean>('set_clipboard_paused', { paused }),
   setLaunchOnStartup: (enabled: boolean) =>
     invoke<AppSettings>('set_launch_on_startup', { enabled }),
   listRevisions: (noteId: string) => invoke<NoteRevision[]>('list_revisions', { noteId }),
@@ -125,4 +138,7 @@ export const pinfoldApi = {
 
   onAuthChanged: (handler: (account: Account | null) => void): Promise<UnlistenFn> =>
     listen<Account | null>('pinfold:auth-changed', (event) => handler(event.payload)),
+
+  onClipboardChanged: (handler: (id: string) => void): Promise<UnlistenFn> =>
+    listen<string>('pinfold:clipboard-changed', (event) => handler(event.payload)),
 };

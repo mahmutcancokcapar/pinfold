@@ -36,6 +36,7 @@ export default defineConfig({
         quickCapture: resolve(__dirname, 'quick-capture.html'),
         screenshotOverlay: resolve(__dirname, 'screenshot-overlay.html'),
         imageViewer: resolve(__dirname, 'image-viewer.html'),
+        clipboard: resolve(__dirname, 'clipboard.html'),
       },
     },
   },

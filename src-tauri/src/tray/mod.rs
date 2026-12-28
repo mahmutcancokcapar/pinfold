@@ -9,6 +9,7 @@ use crate::windows;
 
 const MENU_OPEN_HUB: &str = "tray_open_hub";
 const MENU_QUICK_CAPTURE: &str = "tray_quick_capture";
+const MENU_CLIPBOARD: &str = "tray_clipboard";
 const MENU_NEW_NOTE: &str = "tray_new_note";
 const MENU_GATHER: &str = "tray_gather";
 const MENU_QUIT: &str = "tray_quit";
@@ -17,6 +18,8 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
     let open_hub = MenuItem::with_id(app, MENU_OPEN_HUB, "Hub'ı Aç", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
     let quick_capture = MenuItem::with_id(app, MENU_QUICK_CAPTURE, "Hızlı Not (Quick Capture)", true, None::<&str>)
+        .map_err(|e| PinfoldError::Window(e.to_string()))?;
+    let clipboard_item = MenuItem::with_id(app, MENU_CLIPBOARD, "Pano Geçmişi (Alt+Shift+V)", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
     let new_note = MenuItem::with_id(app, MENU_NEW_NOTE, "Yeni Yapışkan Not", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
@@ -29,7 +32,7 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
 
     let menu = Menu::with_items(
         app,
-        &[&open_hub, &quick_capture, &new_note, &gather, &separator, &quit],
+        &[&open_hub, &quick_capture, &clipboard_item, &new_note, &gather, &separator, &quit],
     )
     .map_err(|e| PinfoldError::Window(e.to_string()))?;
 
@@ -46,6 +49,16 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
                 std::thread::spawn(move || {
                     if handle.state::<SessionManager>().current_account().is_some() {
                         let _ = windows::open_quick_capture_window(&handle);
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
+                    }
+                });
+            }
+            MENU_CLIPBOARD => {
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if handle.state::<SessionManager>().current_account().is_some() {
+                        let _ = windows::open_clipboard_window(&handle);
                     } else {
                         let _ = windows::focus_hub_window(&handle);
                     }

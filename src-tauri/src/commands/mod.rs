@@ -6,6 +6,8 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::accounts::{Account, AuthResult};
 use crate::backup;
 use crate::capture::{self, PendingCaptureState, PendingScreenshotPayload};
+use crate::clipboard::{self, ClipboardWatcherState, EVENT_CLIPBOARD_CHANGED};
+use crate::db::clipboard_repo::{ClipboardItem, ListClipboardFilter};
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
     AppSettings, BackupImportResult, CreateNoteInput, ExportFormat, ListNotesFilter, Note,
@@ -82,6 +84,7 @@ pub fn logout_account(
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
     let _ = windows::close_screenshot_overlay_window(&app);
+    let _ = windows::close_clipboard_window(&app);
     pending.clear();
     shortcuts::unregister_all_shortcuts(&app);
     sessions.logout()?;
@@ -124,6 +127,7 @@ pub fn delete_current_account(
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
     let _ = windows::close_screenshot_overlay_window(&app);
+    let _ = windows::close_clipboard_window(&app);
     pending.clear();
     shortcuts::unregister_all_shortcuts(&app);
     sessions.delete_current_account(&password)?;
@@ -540,6 +544,91 @@ pub fn cancel_screenshot_overlay(
 #[tauri::command]
 pub async fn open_image_viewer(app: AppHandle, src: String) -> AppResult<()> {
     windows::open_image_viewer_window(&app, &src)
+}
+
+#[tauri::command]
+pub async fn open_clipboard_window(app: AppHandle) -> AppResult<()> {
+    windows::open_clipboard_window(&app)
+}
+
+#[tauri::command]
+pub fn close_clipboard_window(app: AppHandle) -> AppResult<()> {
+    windows::close_clipboard_window(&app)
+}
+
+#[tauri::command]
+pub fn list_clipboard_items(
+    sessions: State<'_, SessionManager>,
+    filter: ListClipboardFilter,
+) -> AppResult<Vec<ClipboardItem>> {
+    sessions.active_db()?.list_clipboard_items(filter)
+}
+
+#[tauri::command]
+pub fn copy_clipboard_item(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<()> {
+    let db = sessions.active_db()?;
+    let item = db.get_clipboard_item(&id)?;
+    clipboard::copy_item_to_os_clipboard(&db, &item)?;
+    let _ = app.emit(EVENT_CLIPBOARD_CHANGED, &id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn toggle_clipboard_pin(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<ClipboardItem> {
+    let item = sessions.active_db()?.toggle_clipboard_pin(&id)?;
+    let _ = app.emit(EVENT_CLIPBOARD_CHANGED, &id);
+    Ok(item)
+}
+
+#[tauri::command]
+pub fn delete_clipboard_item(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<()> {
+    sessions.active_db()?.delete_clipboard_item(&id)?;
+    let _ = app.emit(EVENT_CLIPBOARD_CHANGED, &id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn clear_clipboard_history(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+) -> AppResult<usize> {
+    let removed = sessions.active_db()?.clear_unpinned_clipboard()?;
+    let _ = app.emit(EVENT_CLIPBOARD_CHANGED, "cleared");
+    Ok(removed)
+}
+
+#[tauri::command]
+pub async fn convert_clipboard_to_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
+    let item = db.get_clipboard_item(&id)?;
+    clipboard::convert_item_to_note(&app, &db, &item)
+}
+
+#[tauri::command]
+pub fn get_clipboard_paused(watcher: State<'_, ClipboardWatcherState>) -> bool {
+    watcher.is_paused()
+}
+
+#[tauri::command]
+pub fn set_clipboard_paused(watcher: State<'_, ClipboardWatcherState>, paused: bool) -> bool {
+    watcher.set_paused(paused);
+    paused
 }
 
 #[tauri::command]

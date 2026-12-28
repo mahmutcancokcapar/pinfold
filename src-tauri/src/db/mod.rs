@@ -1,4 +1,5 @@
 pub mod attachments_repo;
+pub mod clipboard_repo;
 pub mod migrations;
 pub mod notes_repo;
 pub mod reminders_repo;

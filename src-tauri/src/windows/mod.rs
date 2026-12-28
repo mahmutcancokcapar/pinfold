@@ -12,6 +12,7 @@ pub const HUB_WINDOW_LABEL: &str = "hub";
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const SCREENSHOT_OVERLAY_LABEL: &str = "screenshot-overlay";
 pub const IMAGE_VIEWER_LABEL: &str = "image-viewer";
+pub const CLIPBOARD_WINDOW_LABEL: &str = "clipboard";
 pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
 const COLLAPSED_HEIGHT: f64 = 40.0;
 
@@ -546,6 +547,64 @@ pub fn open_image_viewer_window(app: &AppHandle, src: &str) -> AppResult<()> {
 
     let _ = window.set_focus();
     Ok(())
+}
+
+pub fn open_clipboard_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(CLIPBOARD_WINDOW_LABEL) {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let monitors = collect_monitor_rects(app);
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1440,
+        height: 900,
+    });
+    let width = 520;
+    let height = 560;
+    let x = primary.x + (primary.width - width) / 2;
+    let y = primary.y + 90;
+
+    let _window = WebviewWindowBuilder::new(
+        app,
+        CLIPBOARD_WINDOW_LABEL,
+        WebviewUrl::App("clipboard.html".into()),
+    )
+    .title("Pinfold Pano")
+    .inner_size(width as f64, height as f64)
+    .min_inner_size(400.0, 380.0)
+    .position(x as f64, y as f64)
+    .decorations(false)
+    .shadow(true)
+    .resizable(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .visible(false)
+    .build()
+    .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    Ok(())
+}
+
+pub fn close_clipboard_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(CLIPBOARD_WINDOW_LABEL) {
+        let _ = window.close();
+    }
+    Ok(())
+}
+
+pub fn toggle_clipboard_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(CLIPBOARD_WINDOW_LABEL) {
+        if existing.is_visible().unwrap_or(false) && existing.is_focused().unwrap_or(false) {
+            let _ = existing.close();
+            return Ok(());
+        }
+    }
+    open_clipboard_window(app)
 }
 
 pub fn toggle_quick_capture_window(app: &AppHandle) -> AppResult<()> {

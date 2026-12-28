@@ -324,6 +324,7 @@ export function HubApp() {
         onOpenMissedReminders={() => setMissedModalOpen(true)}
         onOpenQuickCapture={() => void pinfoldApi.openQuickCapture()}
         onCaptureScreenshot={() => void pinfoldApi.captureScreenshotNote()}
+        onOpenClipboard={() => void pinfoldApi.openClipboardWindow()}
         onGatherWindows={() => void pinfoldApi.gatherNoteWindows()}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}

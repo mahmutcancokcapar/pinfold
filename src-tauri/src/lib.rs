@@ -1,6 +1,7 @@
 mod accounts;
 mod backup;
 mod capture;
+mod clipboard;
 mod commands;
 mod db;
 mod domain;
@@ -17,6 +18,7 @@ use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::capture::{PendingCaptureState, PENDING_SCREENSHOT_KEY};
+use crate::clipboard::ClipboardWatcherState;
 use crate::session::SessionManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -84,6 +86,7 @@ pub fn run() {
                 .expect("oturum yöneticisi başlatılamadı");
             app.manage(sessions);
             app.manage(PendingCaptureState::default());
+            app.manage(ClipboardWatcherState::default());
 
             let session_state = app.state::<SessionManager>();
             let has_session = session_state.current_account().is_some();
@@ -108,6 +111,7 @@ pub fn run() {
             }
 
             scheduler::start_reminder_scheduler(app.handle().clone());
+            clipboard::start_clipboard_watcher(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -156,6 +160,16 @@ pub fn run() {
             commands::copy_screenshot_to_clipboard,
             commands::cancel_screenshot_overlay,
             commands::open_image_viewer,
+            commands::open_clipboard_window,
+            commands::close_clipboard_window,
+            commands::list_clipboard_items,
+            commands::copy_clipboard_item,
+            commands::toggle_clipboard_pin,
+            commands::delete_clipboard_item,
+            commands::clear_clipboard_history,
+            commands::convert_clipboard_to_note,
+            commands::get_clipboard_paused,
+            commands::set_clipboard_paused,
             commands::set_launch_on_startup,
             commands::list_revisions,
             commands::restore_revision,
