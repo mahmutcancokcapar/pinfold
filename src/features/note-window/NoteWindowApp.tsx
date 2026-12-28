@@ -342,9 +342,60 @@ export function NoteWindowApp() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+
+      if (key === 'escape') {
+        if (activePopover !== 'none') {
+          setActivePopover('none');
+        } else if (showHistory) {
+          setShowHistory(false);
+        }
+        return;
+      }
+
+      if (!mod) return;
+
+      if (key === 'n' && !event.shiftKey) {
         event.preventDefault();
         void handleCreateNew();
+      } else if (key === 's' && !event.shiftKey) {
+        event.preventDefault();
+        void flushSave();
+      } else if (key === 'w' && !event.shiftKey) {
+        event.preventDefault();
+        void handleCloseWindow();
+      } else if (key === 'p' && event.shiftKey) {
+        event.preventDefault();
+        void handleToggleAlwaysOnTop();
+      } else if (key === 'm' && !event.shiftKey) {
+        event.preventDefault();
+        void handleToggleCollapsed();
+      } else if (key === 'm' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+        event.preventDefault();
+        void handleToggleMode();
+      } else if (key === 'r' && event.shiftKey) {
+        event.preventDefault();
+        togglePopover('reminder');
+      } else if (key === 'h' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+        event.preventDefault();
+        void flushSave();
+        setActivePopover('none');
+        setShowHistory((prev) => !prev);
+      } else if (key === 'l' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+        event.preventDefault();
+        void handleToggleLock();
+      } else if (key === 'o' && event.shiftKey) {
+        event.preventDefault();
+        void pinfoldApi.focusHub();
+      } else if (event.altKey && event.key === 'ArrowUp' && note) {
+        event.preventDefault();
+        const next = Math.min(1, Math.round((note.window.opacity + 0.1) * 100) / 100);
+        void handleOpacityChange(next);
+      } else if (event.altKey && event.key === 'ArrowDown' && note) {
+        event.preventDefault();
+        const next = Math.max(0.45, Math.round((note.window.opacity - 0.1) * 100) / 100);
+        void handleOpacityChange(next);
       }
     };
     window.addEventListener('keydown', onKeyDown);

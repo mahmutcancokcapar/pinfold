@@ -1,5 +1,6 @@
 mod accounts;
 mod backup;
+mod capture;
 mod commands;
 mod db;
 mod domain;
@@ -70,9 +71,10 @@ pub fn run() {
 
             if let Ok(db) = session_state.active_db() {
                 if let Ok(settings) = db.get_settings() {
-                    let _ = shortcuts::register_quick_capture_shortcut(
+                    let _ = shortcuts::register_all_shortcuts(
                         app.handle(),
                         &settings.quick_capture_shortcut,
+                        &settings.screenshot_shortcut,
                     );
                     if settings.launch_on_startup && !cfg!(debug_assertions) {
                         let autolaunch = app.autolaunch();
@@ -126,6 +128,8 @@ pub fn run() {
             commands::open_quick_capture,
             commands::close_quick_capture,
             commands::set_quick_capture_shortcut,
+            commands::set_screenshot_shortcut,
+            commands::capture_screenshot_note,
             commands::set_launch_on_startup,
             commands::list_revisions,
             commands::restore_revision,

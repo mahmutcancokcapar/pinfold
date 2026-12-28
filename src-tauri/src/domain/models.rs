@@ -5,6 +5,7 @@ pub const VALID_COLORS: &[&str] = &[
 ];
 
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Alt+Shift+N";
+pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "Pause";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -238,6 +239,7 @@ pub struct AppSettings {
     pub auto_check_updates: bool,
     pub hub_layout: String,
     pub quick_capture_shortcut: String,
+    pub screenshot_shortcut: String,
     pub launch_on_startup: bool,
     pub minimize_to_tray: bool,
     pub has_pin: bool,
@@ -255,6 +257,7 @@ impl Default for AppSettings {
             auto_check_updates: true,
             hub_layout: "grid".to_string(),
             quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
+            screenshot_shortcut: DEFAULT_SCREENSHOT_SHORTCUT.to_string(),
             launch_on_startup: true,
             minimize_to_tray: true,
             has_pin: false,
@@ -274,6 +277,7 @@ pub struct UpdateSettingsInput {
     pub auto_check_updates: Option<bool>,
     pub hub_layout: Option<String>,
     pub quick_capture_shortcut: Option<String>,
+    pub screenshot_shortcut: Option<String>,
     pub launch_on_startup: Option<bool>,
     pub minimize_to_tray: Option<bool>,
     pub auto_lock_minutes: Option<i32>,

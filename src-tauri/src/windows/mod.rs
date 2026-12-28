@@ -406,6 +406,16 @@ pub fn focus_hub_window(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+pub fn toggle_hub_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(hub) = app.get_webview_window(HUB_WINDOW_LABEL) {
+        if hub.is_visible().unwrap_or(false) && hub.is_focused().unwrap_or(false) {
+            let _ = hub.hide();
+            return Ok(());
+        }
+    }
+    focus_hub_window(app)
+}
+
 pub fn open_quick_capture_window(app: &AppHandle) -> AppResult<()> {
     if let Some(existing) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
         let _ = existing.unminimize();

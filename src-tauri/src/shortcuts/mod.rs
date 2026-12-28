@@ -1,15 +1,22 @@
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use crate::capture;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::session::SessionManager;
 use crate::windows;
 
-pub fn register_quick_capture_shortcut(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
-    let shortcut: Shortcut = shortcut_str
-        .parse()
-        .map_err(|_| PinfoldError::Shortcut(format!("Geçersiz kısayol biçimi: {}", shortcut_str)))?;
+const HUB_TOGGLE_SHORTCUT: &str = "Alt+Shift+H";
+const GATHER_WINDOWS_SHORTCUT: &str = "Alt+Shift+G";
 
+fn parse_shortcut(raw: &str) -> AppResult<Shortcut> {
+    raw.trim()
+        .parse()
+        .map_err(|_| PinfoldError::Shortcut(format!("Geçersiz kısayol biçimi: {}", raw)))
+}
+
+fn register_quick_capture_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
+    let shortcut = parse_shortcut(shortcut_str)?;
     app.global_shortcut()
         .on_shortcut(shortcut, |app_handle, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
@@ -21,27 +28,113 @@ pub fn register_quick_capture_shortcut(app: &AppHandle, shortcut_str: &str) -> A
             }
         })
         .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
+    Ok(())
+}
 
+fn register_screenshot_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()> {
+    let shortcut = parse_shortcut(shortcut_str)?;
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    if let Ok(db) = handle.state::<SessionManager>().active_db() {
+                        let _ = capture::capture_screen_to_note_and_clipboard(&handle, &db);
+                    } else {
+                        let _ = windows::focus_hub_window(&handle);
+                    }
+                });
+            }
+        })
+        .map_err(|e| PinfoldError::Shortcut(format!("{} ({})", shortcut_str, e)))?;
+    Ok(())
+}
+
+fn register_utility_shortcuts(app: &AppHandle) {
+    if let Ok(hub_shortcut) = parse_shortcut(HUB_TOGGLE_SHORTCUT) {
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(hub_shortcut, |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    let _ = windows::toggle_hub_window(app_handle);
+                }
+            });
+    }
+
+    if let Ok(gather_shortcut) = parse_shortcut(GATHER_WINDOWS_SHORTCUT) {
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(gather_shortcut, |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    if let Ok(db) = app_handle.state::<SessionManager>().active_db() {
+                        let _ = windows::gather_note_windows(app_handle, &db);
+                    }
+                }
+            });
+    }
+}
+
+pub fn register_all_shortcuts(
+    app: &AppHandle,
+    quick_capture_shortcut: &str,
+    screenshot_shortcut: &str,
+) -> AppResult<()> {
+    unregister_all_shortcuts(app);
+    register_quick_capture_only(app, quick_capture_shortcut)?;
+    let _ = register_screenshot_only(app, screenshot_shortcut);
+    register_utility_shortcuts(app);
     Ok(())
 }
 
 pub fn update_quick_capture_shortcut(
     app: &AppHandle,
-    previous_shortcut: &str,
-    next_shortcut: &str,
+    previous_quick_capture: &str,
+    next_quick_capture: &str,
+    screenshot_shortcut: &str,
 ) -> AppResult<()> {
-    let trimmed = next_shortcut.trim();
+    let trimmed = next_quick_capture.trim();
     if trimmed.is_empty() {
         return Err(PinfoldError::Shortcut("Kısayol boş olamaz.".to_string()));
     }
-
-    let _ = app.global_shortcut().unregister_all();
-
-    if let Err(err) = register_quick_capture_shortcut(app, trimmed) {
-        let _ = register_quick_capture_shortcut(app, previous_shortcut);
-        return Err(err);
+    if trimmed.eq_ignore_ascii_case(screenshot_shortcut.trim()) {
+        return Err(PinfoldError::Shortcut(
+            "Bu kısayol ekran görüntüsü için kullanılıyor.".to_string(),
+        ));
     }
 
+    unregister_all_shortcuts(app);
+    if let Err(err) = register_quick_capture_only(app, trimmed) {
+        let _ = register_all_shortcuts(app, previous_quick_capture, screenshot_shortcut);
+        return Err(err);
+    }
+    let _ = register_screenshot_only(app, screenshot_shortcut);
+    register_utility_shortcuts(app);
+    Ok(())
+}
+
+pub fn update_screenshot_shortcut(
+    app: &AppHandle,
+    quick_capture_shortcut: &str,
+    previous_screenshot: &str,
+    next_screenshot: &str,
+) -> AppResult<()> {
+    let trimmed = next_screenshot.trim();
+    if trimmed.is_empty() {
+        return Err(PinfoldError::Shortcut("Kısayol boş olamaz.".to_string()));
+    }
+    if trimmed.eq_ignore_ascii_case(quick_capture_shortcut.trim()) {
+        return Err(PinfoldError::Shortcut(
+            "Bu kısayol Quick Capture için kullanılıyor.".to_string(),
+        ));
+    }
+
+    unregister_all_shortcuts(app);
+    if let Err(err) = register_screenshot_only(app, trimmed) {
+        let _ = register_all_shortcuts(app, quick_capture_shortcut, previous_screenshot);
+        return Err(err);
+    }
+    let _ = register_quick_capture_only(app, quick_capture_shortcut);
+    register_utility_shortcuts(app);
     Ok(())
 }
 

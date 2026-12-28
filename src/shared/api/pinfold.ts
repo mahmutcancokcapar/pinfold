@@ -77,6 +77,9 @@ export const pinfoldApi = {
   closeQuickCapture: () => invoke<void>('close_quick_capture'),
   setQuickCaptureShortcut: (shortcut: string) =>
     invoke<AppSettings>('set_quick_capture_shortcut', { shortcut }),
+  setScreenshotShortcut: (shortcut: string) =>
+    invoke<AppSettings>('set_screenshot_shortcut', { shortcut }),
+  captureScreenshotNote: () => invoke<Note>('capture_screenshot_note'),
   setLaunchOnStartup: (enabled: boolean) =>
     invoke<AppSettings>('set_launch_on_startup', { enabled }),
   listRevisions: (noteId: string) => invoke<NoteRevision[]>('list_revisions', { noteId }),

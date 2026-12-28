@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
-import { ArchiveRestore, Download, Keyboard, Lock, LogOut, RefreshCw, Trash2, User, X } from 'lucide-react';
+import { ArchiveRestore, Camera, Download, Keyboard, Lock, LogOut, RefreshCw, Trash2, User, X } from 'lucide-react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
@@ -25,7 +25,27 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
 
 const AUTO_LOCK_OPTIONS = [1, 5, 15, 30];
 
-function formatShortcutEvent(event: KeyboardEvent<HTMLButtonElement>): string | null {
+const SINGLE_KEY_SHORTCUTS = new Set([
+  'Pause',
+  'PrintScreen',
+  'F1',
+  'F2',
+  'F3',
+  'F4',
+  'F5',
+  'F6',
+  'F7',
+  'F8',
+  'F9',
+  'F10',
+  'F11',
+  'F12',
+]);
+
+function formatShortcutEvent(
+  event: KeyboardEvent<HTMLButtonElement>,
+  allowSingleKey = false,
+): string | null {
   const key = event.key;
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
     return null;
@@ -37,16 +57,19 @@ function formatShortcutEvent(event: KeyboardEvent<HTMLButtonElement>): string | 
   if (event.shiftKey) parts.push('Shift');
   if (event.metaKey) parts.push('Super');
 
-  if (parts.length === 0) {
-    return null;
-  }
-
   const normalizedKey =
     key === ' '
       ? 'Space'
       : key.length === 1
         ? key.toUpperCase()
         : key;
+
+  if (parts.length === 0) {
+    if (allowSingleKey && SINGLE_KEY_SHORTCUTS.has(normalizedKey)) {
+      return normalizedKey;
+    }
+    return null;
+  }
 
   parts.push(normalizedKey);
   return parts.join('+');
@@ -68,6 +91,8 @@ export function SettingsDrawer({
   const [accountFeedback, setAccountFeedback] = useState<string | null>(null);
   const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
+  const [recordingScreenshot, setRecordingScreenshot] = useState(false);
+  const [screenshotFeedback, setScreenshotFeedback] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<'idle' | 'setup' | 'change' | 'recover'>('idle');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -99,6 +124,30 @@ export function SettingsDrawer({
       setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
     } catch (err: unknown) {
       setShortcutFeedback(`${String(err)} Başka bir tuş birleşimi seçebilirsin.`);
+    }
+  };
+
+  const handleScreenshotKeyDown = async (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!recordingScreenshot) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      setRecordingScreenshot(false);
+      return;
+    }
+
+    const combo = formatShortcutEvent(event, true);
+    if (!combo) return;
+
+    setRecordingScreenshot(false);
+    setScreenshotFeedback(null);
+    try {
+      const updated = await pinfoldApi.setScreenshotShortcut(combo);
+      onSettingsReplaced(updated);
+      setScreenshotFeedback(`Ekran görüntüsü kısayolu güncellendi: ${combo}`);
+    } catch (err: unknown) {
+      setScreenshotFeedback(`${String(err)} Başka bir tuş seçebilirsin.`);
     }
   };
 
@@ -490,6 +539,38 @@ export function SettingsDrawer({
             {shortcutFeedback && (
               <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
                 {shortcutFeedback}
+              </p>
+            )}
+
+            <label className="mt-4 block text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
+              Ekran Görüntüsü → Not & Pano
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setRecordingScreenshot(true);
+                setScreenshotFeedback(null);
+              }}
+              onKeyDown={(e) => void handleScreenshotKeyDown(e)}
+              onBlur={() => setRecordingScreenshot(false)}
+              className="mt-2 flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-colors"
+              style={{
+                borderColor: recordingScreenshot ? 'var(--hub-accent)' : 'var(--hub-border-strong)',
+                backgroundColor: 'var(--hub-sidebar)',
+                color: 'var(--hub-ink)',
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Camera size={14} style={{ color: 'var(--hub-accent)' }} />
+                <span>{recordingScreenshot ? 'Tuşa bas (ör. Pause, F9)…' : settings.screenshotShortcut}</span>
+              </span>
+              <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                {recordingScreenshot ? 'Esc: iptal' : 'Değiştir'}
+              </span>
+            </button>
+            {screenshotFeedback && (
+              <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                {screenshotFeedback}
               </p>
             )}
           </section>

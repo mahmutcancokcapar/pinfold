@@ -159,6 +159,7 @@ export interface AppSettings {
   autoCheckUpdates: boolean;
   hubLayout: HubLayout;
   quickCaptureShortcut: string;
+  screenshotShortcut: string;
   launchOnStartup: boolean;
   minimizeToTray: boolean;
   hasPin: boolean;
@@ -174,6 +175,7 @@ export interface UpdateSettingsInput {
   autoCheckUpdates?: boolean;
   hubLayout?: HubLayout;
   quickCaptureShortcut?: string;
+  screenshotShortcut?: string;
   launchOnStartup?: boolean;
   minimizeToTray?: boolean;
   autoLockMinutes?: number;

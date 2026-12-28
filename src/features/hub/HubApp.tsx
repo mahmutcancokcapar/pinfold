@@ -18,6 +18,7 @@ import { HubTitlebar } from '@/features/hub/HubTitlebar';
 import { MissedRemindersModal } from '@/features/hub/MissedRemindersModal';
 import { NoteCard } from '@/features/hub/NoteCard';
 import { SettingsDrawer } from '@/features/hub/SettingsDrawer';
+import { ShortcutsModal } from '@/features/hub/ShortcutsModal';
 import { UpdateBanner } from '@/features/hub/UpdateBanner';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
@@ -61,6 +62,7 @@ export function HubApp() {
   const [missedModalOpen, setMissedModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -158,17 +160,55 @@ export function HubApp() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!account) return;
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+
+      if (key === 'escape') {
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+        } else if (settingsOpen) {
+          setSettingsOpen(false);
+        } else if (missedModalOpen) {
+          setMissedModalOpen(false);
+        } else if (query) {
+          setQuery('');
+        }
+        return;
+      }
+
+      if (!mod) return;
+
+      if (key === 'k') {
         event.preventDefault();
         searchInputRef.current?.focus();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+      } else if (key === 'n' && !event.shiftKey) {
         event.preventDefault();
         void handleCreateNote();
+      } else if (key === '1') {
+        event.preventDefault();
+        setView('active');
+      } else if (key === '2') {
+        event.preventDefault();
+        setView('archived');
+      } else if (key === '3') {
+        event.preventDefault();
+        setView('trash');
+      } else if (key === 'v' && event.shiftKey) {
+        event.preventDefault();
+        const nextLayout: HubLayout = settings.hubLayout === 'grid' ? 'list' : 'grid';
+        void pinfoldApi.updateSettings({ hubLayout: nextLayout }).then(setSettings);
+      } else if (key === ',') {
+        event.preventDefault();
+        setSettingsOpen((prev) => !prev);
+      } else if (key === '/' || event.code === 'Slash') {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCreateNote]);
+  }, [account, handleCreateNote, missedModalOpen, query, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     if (patch.theme) {
@@ -236,7 +276,9 @@ export function HubApp() {
         missedCount={missedReminders.length}
         onOpenMissedReminders={() => setMissedModalOpen(true)}
         onOpenQuickCapture={() => void pinfoldApi.openQuickCapture()}
+        onCaptureScreenshot={() => void pinfoldApi.captureScreenshotNote()}
         onGatherWindows={() => void pinfoldApi.gatherNoteWindows()}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
@@ -564,6 +606,14 @@ export function HubApp() {
             await pinfoldApi.completeReminder(reminderId);
           }}
           onClose={() => setMissedModalOpen(false)}
+        />
+      )}
+
+      {shortcutsOpen && (
+        <ShortcutsModal
+          quickCaptureShortcut={settings.quickCaptureShortcut}
+          screenshotShortcut={settings.screenshotShortcut}
+          onClose={() => setShortcutsOpen(false)}
         />
       )}
 

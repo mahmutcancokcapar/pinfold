@@ -1,11 +1,13 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { BellRing, Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
+import { BellRing, Camera, Keyboard, Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
 
 interface HubTitlebarProps {
   missedCount: number;
   onOpenMissedReminders: () => void;
   onOpenQuickCapture: () => void;
+  onCaptureScreenshot: () => void;
   onGatherWindows: () => void;
+  onOpenShortcuts: () => void;
   onOpenSettings: () => void;
 }
 
@@ -13,7 +15,9 @@ export function HubTitlebar({
   missedCount,
   onOpenMissedReminders,
   onOpenQuickCapture,
+  onCaptureScreenshot,
   onGatherWindows,
+  onOpenShortcuts,
   onOpenSettings,
 }: HubTitlebarProps) {
   const appWindow = getCurrentWindow();
@@ -76,7 +80,17 @@ export function HubTitlebar({
 
         <button
           type="button"
-          title="Açık Not Pencerelerini Topla"
+          title="Ekran Görüntüsünden Not Al"
+          onClick={onCaptureScreenshot}
+          className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--hub-ink-muted)' }}
+        >
+          <Camera size={14} />
+        </button>
+
+        <button
+          type="button"
+          title="Açık Not Pencerelerini Topla (Alt+Shift+G)"
           onClick={onGatherWindows}
           className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
@@ -87,7 +101,17 @@ export function HubTitlebar({
 
         <button
           type="button"
-          title="Ayarlar"
+          title="Klavye Kısayolları (Ctrl+/)"
+          onClick={onOpenShortcuts}
+          className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--hub-ink-muted)' }}
+        >
+          <Keyboard size={14.5} />
+        </button>
+
+        <button
+          type="button"
+          title="Ayarlar (Ctrl+,)"
           onClick={onOpenSettings}
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}

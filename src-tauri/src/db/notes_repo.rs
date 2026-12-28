@@ -526,6 +526,9 @@ impl Database {
                     "quick_capture_shortcut" if !value.trim().is_empty() => {
                         settings.quick_capture_shortcut = value;
                     }
+                    "screenshot_shortcut" if !value.trim().is_empty() => {
+                        settings.screenshot_shortcut = value;
+                    }
                     "launch_on_startup" => {
                         settings.launch_on_startup = value == "true";
                     }
@@ -591,6 +594,12 @@ impl Database {
             if let Some(shortcut) = input.quick_capture_shortcut.filter(|s| !s.trim().is_empty()) {
                 tx.execute(
                     "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('quick_capture_shortcut', ?1)",
+                    params![shortcut.trim()],
+                )?;
+            }
+            if let Some(shortcut) = input.screenshot_shortcut.filter(|s| !s.trim().is_empty()) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('screenshot_shortcut', ?1)",
                     params![shortcut.trim()],
                 )?;
             }

@@ -5,6 +5,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::accounts::{Account, AuthResult};
 use crate::backup;
+use crate::capture;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
     AppSettings, BackupImportResult, CreateNoteInput, ExportFormat, ListNotesFilter, Note,
@@ -24,8 +25,11 @@ const EVENT_AUTH_CHANGED: &str = "pinfold:auth-changed";
 fn bootstrap_session_runtime(app: &AppHandle, sessions: &SessionManager) {
     if let Ok(db) = sessions.active_db() {
         if let Ok(settings) = db.get_settings() {
-            shortcuts::unregister_all_shortcuts(app);
-            let _ = shortcuts::register_quick_capture_shortcut(app, &settings.quick_capture_shortcut);
+            let _ = shortcuts::register_all_shortcuts(
+                app,
+                &settings.quick_capture_shortcut,
+                &settings.screenshot_shortcut,
+            );
             let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
         }
         windows::restore_open_notes(app, &db);
@@ -445,13 +449,49 @@ pub fn set_quick_capture_shortcut(
 ) -> AppResult<AppSettings> {
     let db = sessions.active_db()?;
     let current = db.get_settings()?;
-    shortcuts::update_quick_capture_shortcut(&app, &current.quick_capture_shortcut, &shortcut)?;
+    shortcuts::update_quick_capture_shortcut(
+        &app,
+        &current.quick_capture_shortcut,
+        &shortcut,
+        &current.screenshot_shortcut,
+    )?;
     let updated = db.update_settings(UpdateSettingsInput {
         quick_capture_shortcut: Some(shortcut),
         ..Default::default()
     })?;
     let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
     Ok(updated)
+}
+
+#[tauri::command]
+pub fn set_screenshot_shortcut(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    shortcut: String,
+) -> AppResult<AppSettings> {
+    let db = sessions.active_db()?;
+    let current = db.get_settings()?;
+    shortcuts::update_screenshot_shortcut(
+        &app,
+        &current.quick_capture_shortcut,
+        &current.screenshot_shortcut,
+        &shortcut,
+    )?;
+    let updated = db.update_settings(UpdateSettingsInput {
+        screenshot_shortcut: Some(shortcut),
+        ..Default::default()
+    })?;
+    let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn capture_screenshot_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
+    capture::capture_screen_to_note_and_clipboard(&app, &db)
 }
 
 #[tauri::command]
