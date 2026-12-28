@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoCheckUpdates: true,
   hubLayout: 'grid',
   quickCaptureShortcut: 'Alt+Shift+N',
-  screenshotShortcut: 'Pause',
+  screenshotShortcut: 'F3',
   launchOnStartup: true,
   minimizeToTray: true,
   hasPin: false,

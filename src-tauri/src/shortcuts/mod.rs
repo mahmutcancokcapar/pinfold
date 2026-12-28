@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn parses_common_single_and_combo_shortcuts() {
         assert!(parse_shortcut("Alt+Shift+N").is_ok());
-        assert!(parse_shortcut("Pause").is_ok());
+        assert!(parse_shortcut("F3").is_ok());
         assert!(parse_shortcut("F9").is_ok());
         assert!(parse_shortcut("Alt+Shift+S").is_ok());
     }

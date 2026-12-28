@@ -5,7 +5,7 @@ pub const VALID_COLORS: &[&str] = &[
 ];
 
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Alt+Shift+N";
-pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "Pause";
+pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "F3";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

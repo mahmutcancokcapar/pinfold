@@ -573,7 +573,7 @@ export function SettingsDrawer({
             >
               <span className="inline-flex items-center gap-2">
                 <Camera size={14} style={{ color: 'var(--hub-accent)' }} />
-                <span>{recordingScreenshot ? 'Tuşa bas (ör. Pause, F9)…' : settings.screenshotShortcut}</span>
+                <span>{recordingScreenshot ? 'Tuşa bas (ör. F3, F9)…' : settings.screenshotShortcut}</span>
               </span>
               <span className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
                 {recordingScreenshot ? 'Esc: iptal' : 'Değiştir'}
