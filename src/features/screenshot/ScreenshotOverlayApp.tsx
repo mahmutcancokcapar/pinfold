@@ -190,7 +190,8 @@ export function ScreenshotOverlayApp() {
   useEffect(() => {
     let active = true;
     pinfoldApi.getPendingScreenshot().then((payload) => {
-      if (!active || !payload) {
+      if (!active) return;
+      if (!payload) {
         void pinfoldApi.cancelScreenshotOverlay();
         return;
       }
