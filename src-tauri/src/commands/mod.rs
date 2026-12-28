@@ -521,6 +521,14 @@ pub async fn commit_screenshot_note(
 }
 
 #[tauri::command]
+pub async fn copy_screenshot_to_clipboard(
+    app: AppHandle,
+    png_bytes: Vec<u8>,
+) -> AppResult<()> {
+    capture::copy_png_to_clipboard_only(&app, &png_bytes)
+}
+
+#[tauri::command]
 pub fn cancel_screenshot_overlay(
     app: AppHandle,
     pending: State<'_, PendingCaptureState>,

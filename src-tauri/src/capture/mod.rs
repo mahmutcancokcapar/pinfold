@@ -157,6 +157,36 @@ pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
     windows::open_screenshot_overlay_window(app)
 }
 
+pub fn copy_png_to_clipboard_only(app: &AppHandle, png_bytes: &[u8]) -> AppResult<()> {
+    if png_bytes.is_empty() {
+        return Err(PinfoldError::Validation(
+            "Ekran görüntüsü verisi boş.".to_string(),
+        ));
+    }
+
+    let (width, height, rgba) = decode_png_to_rgba(png_bytes)?;
+    let mut clipboard = Clipboard::new()
+        .map_err(|e| PinfoldError::Window(format!("Panoya erişilemedi: {}", e)))?;
+    clipboard
+        .set_image(ImageData {
+            width: width as usize,
+            height: height as usize,
+            bytes: Cow::Owned(rgba),
+        })
+        .map_err(|e| PinfoldError::Window(format!("Panoya kopyalanamadı: {}", e)))?;
+
+    app.state::<PendingCaptureState>().clear();
+    let _ = windows::close_screenshot_overlay_window(app);
+    let _ = app
+        .notification()
+        .builder()
+        .title("Ekran Görüntüsü Kopyalandı")
+        .body("Seçilen alan panoya kopyalandı.")
+        .show();
+
+    Ok(())
+}
+
 pub fn commit_png_to_note_and_clipboard(
     app: &AppHandle,
     db: &Database,

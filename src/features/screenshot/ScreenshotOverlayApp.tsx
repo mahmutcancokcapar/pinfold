@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   ArrowsOut,
   Check,
+  Copy,
   Crop,
   EyeSlash,
   Highlighter,
@@ -264,75 +265,94 @@ export function ScreenshotOverlayApp() {
     }
   }, [ready, redraw]);
 
-  const handleCommit = useCallback(async () => {
+  const renderCroppedPngBytes = useCallback(async (): Promise<number[] | null> => {
     const img = imageRef.current;
-    if (!img || !selection || selection.w < 4 || selection.h < 4 || committing) return;
-    setCommitting(true);
+    if (!img || !selection || selection.w < 4 || selection.h < 4) return null;
 
-    try {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const scaleX = img.naturalWidth / vw;
-      const scaleY = img.naturalHeight / vh;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scaleX = img.naturalWidth / vw;
+    const scaleY = img.naturalHeight / vh;
 
-      const outW = Math.max(1, Math.round(selection.w * scaleX));
-      const outH = Math.max(1, Math.round(selection.h * scaleY));
-      const offscreen = document.createElement('canvas');
-      offscreen.width = outW;
-      offscreen.height = outH;
-      const ctx = offscreen.getContext('2d');
-      if (!ctx) return;
+    const outW = Math.max(1, Math.round(selection.w * scaleX));
+    const outH = Math.max(1, Math.round(selection.h * scaleY));
+    const offscreen = document.createElement('canvas');
+    offscreen.width = outW;
+    offscreen.height = outH;
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return null;
 
-      ctx.drawImage(
+    ctx.drawImage(
+      img,
+      selection.x * scaleX,
+      selection.y * scaleY,
+      outW,
+      outH,
+      0,
+      0,
+      outW,
+      outH,
+    );
+
+    const mapPt = (p: Point): Point => ({
+      x: (p.x - selection.x) * scaleX,
+      y: (p.y - selection.y) * scaleY,
+    });
+
+    const strokeScale = (scaleX + scaleY) / 2;
+    for (const ann of annotations) {
+      const mapped: Annotation =
+        ann.type === 'arrow' || ann.type === 'rect'
+          ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
+          : ann.type === 'pen' || ann.type === 'highlighter'
+            ? { ...ann, points: ann.points.map(mapPt) }
+            : ann.type === 'blur'
+              ? { type: 'blur', start: mapPt(ann.start), end: mapPt(ann.end) }
+              : { ...ann, pos: mapPt(ann.pos) };
+
+      renderAnnotation(
+        ctx,
+        mapped,
         img,
+        strokeScale,
+        1,
+        1,
         selection.x * scaleX,
         selection.y * scaleY,
-        outW,
-        outH,
-        0,
-        0,
-        outW,
-        outH,
       );
+    }
 
-      const mapPt = (p: Point): Point => ({
-        x: (p.x - selection.x) * scaleX,
-        y: (p.y - selection.y) * scaleY,
-      });
+    const blob = await new Promise<Blob | null>((resolve) =>
+      offscreen.toBlob(resolve, 'image/png'),
+    );
+    if (!blob) return null;
+    const buf = await blob.arrayBuffer();
+    return Array.from(new Uint8Array(buf));
+  }, [annotations, selection]);
 
-      const strokeScale = (scaleX + scaleY) / 2;
-      for (const ann of annotations) {
-        const mapped: Annotation =
-          ann.type === 'arrow' || ann.type === 'rect'
-            ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
-            : ann.type === 'pen' || ann.type === 'highlighter'
-              ? { ...ann, points: ann.points.map(mapPt) }
-              : ann.type === 'blur'
-                ? { type: 'blur', start: mapPt(ann.start), end: mapPt(ann.end) }
-                : { ...ann, pos: mapPt(ann.pos) };
-
-        renderAnnotation(
-          ctx,
-          mapped,
-          img,
-          strokeScale,
-          1,
-          1,
-          selection.x * scaleX,
-          selection.y * scaleY,
-        );
-      }
-
-      const blob = await new Promise<Blob | null>((resolve) =>
-        offscreen.toBlob(resolve, 'image/png'),
-      );
-      if (!blob) return;
-      const buf = await blob.arrayBuffer();
-      await pinfoldApi.commitScreenshotNote(Array.from(new Uint8Array(buf)));
+  const handleCopyOnly = useCallback(async () => {
+    if (committing) return;
+    setCommitting(true);
+    try {
+      const bytes = await renderCroppedPngBytes();
+      if (!bytes) return;
+      await pinfoldApi.copyScreenshotToClipboard(bytes);
     } finally {
       setCommitting(false);
     }
-  }, [annotations, committing, selection]);
+  }, [committing, renderCroppedPngBytes]);
+
+  const handleCommit = useCallback(async () => {
+    if (committing) return;
+    setCommitting(true);
+    try {
+      const bytes = await renderCroppedPngBytes();
+      if (!bytes) return;
+      await pinfoldApi.commitScreenshotNote(bytes);
+    } finally {
+      setCommitting(false);
+    }
+  }, [committing, renderCroppedPngBytes]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -343,6 +363,14 @@ export function ScreenshotOverlayApp() {
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         setAnnotations((prev) => prev.slice(0, -1));
+      } else if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'c' &&
+        phase === 'annotating' &&
+        selection
+      ) {
+        event.preventDefault();
+        void handleCopyOnly();
       } else if (event.key === 'Enter' && phase === 'annotating' && selection) {
         event.preventDefault();
         void handleCommit();
@@ -350,7 +378,7 @@ export function ScreenshotOverlayApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCommit, phase, selection, textInputPos]);
+  }, [handleCommit, handleCopyOnly, phase, selection, textInputPos]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 || textInputPos) return;
@@ -454,7 +482,7 @@ export function ScreenshotOverlayApp() {
       : Math.max(12, selection.y - 54)
     : 16;
   const toolbarLeft = selection
-    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 650))
+    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 780))
     : 16;
 
   const toolButtons: { id: Tool; label: string; icon: typeof PencilSimple }[] = [
@@ -630,12 +658,24 @@ export function ScreenshotOverlayApp() {
 
           <button
             type="button"
+            title="Panoya Kopyala (Ctrl+C)"
+            disabled={committing}
+            onClick={() => void handleCopyOnly()}
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-neutral-100 transition-colors hover:bg-white/18 disabled:opacity-50"
+          >
+            <Copy size={14} />
+            <span>Panoya Kopyala</span>
+          </button>
+
+          <button
+            type="button"
+            title="Panoya Kopyala ve Nota Kaydet (Enter)"
             disabled={committing}
             onClick={() => void handleCommit()}
-            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
           >
             <Check size={14} />
-            <span>{committing ? 'Kaydediliyor…' : 'Nota & Panoya Kaydet'}</span>
+            <span>{committing ? 'Kaydediliyor…' : 'Panoya Kopyala ve Nota Kaydet'}</span>
           </button>
         </div>
       )}

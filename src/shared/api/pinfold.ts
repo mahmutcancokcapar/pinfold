@@ -84,6 +84,8 @@ export const pinfoldApi = {
     invoke<{ imageUrl: string; width: number; height: number } | null>('get_pending_screenshot'),
   commitScreenshotNote: (pngBytes: number[]) =>
     invoke<Note>('commit_screenshot_note', { pngBytes }),
+  copyScreenshotToClipboard: (pngBytes: number[]) =>
+    invoke<void>('copy_screenshot_to_clipboard', { pngBytes }),
   cancelScreenshotOverlay: () => invoke<void>('cancel_screenshot_overlay'),
   openImageViewer: (src: string) => invoke<void>('open_image_viewer', { src }),
   setLaunchOnStartup: (enabled: boolean) =>
