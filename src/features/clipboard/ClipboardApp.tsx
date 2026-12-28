@@ -136,9 +136,13 @@ export function ClipboardApp() {
     void pinfoldApi.closeClipboardWindow();
   }, []);
 
-  const handleCopy = useCallback(
+  const handlePaste = useCallback(async (item: ClipboardItem) => {
+    await pinfoldApi.copyClipboardItem(item.id, true);
+  }, []);
+
+  const handleCopyOnly = useCallback(
     async (item: ClipboardItem) => {
-      await pinfoldApi.copyClipboardItem(item.id);
+      await pinfoldApi.copyClipboardItem(item.id, false);
       handleClose();
     },
     [handleClose],
@@ -196,14 +200,14 @@ export function ClipboardApp() {
         const current = items[activeIndex];
         if (current) {
           event.preventDefault();
-          void handleCopy(current);
+          void handlePaste(current);
         }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, confirmClear, handleClose, handleCopy, items, query]);
+  }, [activeIndex, confirmClear, handleClose, handlePaste, items, query]);
 
   return (
     <div
@@ -404,7 +408,7 @@ export function ClipboardApp() {
                     itemRefs.current[idx] = el;
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => void handleCopy(item)}
+                  onClick={() => void handlePaste(item)}
                   className="group relative flex cursor-pointer flex-col gap-1.5 rounded-md border p-2.5 transition-colors"
                   style={{
                     backgroundColor: selected ? 'var(--hub-surface)' : 'transparent',
@@ -474,8 +478,8 @@ export function ClipboardApp() {
                     >
                       <button
                         type="button"
-                        title="Kopyala (Enter)"
-                        onClick={() => void handleCopy(item)}
+                        title="Sadece Panoya Kopyala"
+                        onClick={() => void handleCopyOnly(item)}
                         className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                         style={{ color: 'var(--hub-ink-muted)' }}
                       >
@@ -546,7 +550,7 @@ export function ClipboardApp() {
           color: 'var(--hub-ink-subtle)',
         }}
       >
-        <span>↑↓ Seç · Enter Kopyala · Esc Kapat</span>
+        <span>↑↓ Seç · Enter Yapıştır · Esc Kapat</span>
         <span>{items.length} öğe</span>
       </footer>
     </div>

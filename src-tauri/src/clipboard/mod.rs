@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::time::Duration;
 
 use arboard::{Clipboard, ImageData};
@@ -19,6 +19,7 @@ pub const EVENT_CLIPBOARD_CHANGED: &str = "pinfold:clipboard-changed";
 #[derive(Default)]
 pub struct ClipboardWatcherState {
     paused: AtomicBool,
+    previous_hwnd: AtomicIsize,
 }
 
 impl ClipboardWatcherState {
@@ -28,6 +29,76 @@ impl ClipboardWatcherState {
 
     pub fn set_paused(&self, paused: bool) {
         self.paused.store(paused, Ordering::Relaxed);
+    }
+
+    pub fn capture_foreground_window(&self) {
+        #[cfg(target_os = "windows")]
+        unsafe {
+            let hwnd = windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
+            if !hwnd.is_null() {
+                self.previous_hwnd.store(hwnd as isize, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub fn take_previous_hwnd(&self) -> isize {
+        self.previous_hwnd.swap(0, Ordering::Relaxed)
+    }
+}
+
+pub fn paste_to_previous_window(hwnd: isize) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::mem::size_of;
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL,
+            VK_V,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, SetForegroundWindow};
+
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            unsafe {
+                if hwnd != 0 {
+                    let target = hwnd as windows_sys::Win32::Foundation::HWND;
+                    if IsWindow(target) != 0 {
+                        SetForegroundWindow(target);
+                        std::thread::sleep(Duration::from_millis(70));
+                    }
+                }
+
+                let make_key = |vk: u16, flags: u32| INPUT {
+                    r#type: INPUT_KEYBOARD,
+                    Anonymous: INPUT_0 {
+                        ki: KEYBDINPUT {
+                            wVk: vk,
+                            wScan: 0,
+                            dwFlags: flags,
+                            time: 0,
+                            dwExtraInfo: 0,
+                        },
+                    },
+                };
+
+                let inputs = [
+                    make_key(VK_CONTROL, 0),
+                    make_key(VK_V, 0),
+                    make_key(VK_V, KEYEVENTF_KEYUP),
+                    make_key(VK_CONTROL, KEYEVENTF_KEYUP),
+                ];
+
+                SendInput(
+                    inputs.len() as u32,
+                    inputs.as_ptr(),
+                    size_of::<INPUT>() as i32,
+                );
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = hwnd;
     }
 }
 

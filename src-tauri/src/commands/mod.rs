@@ -568,12 +568,19 @@ pub fn list_clipboard_items(
 pub fn copy_clipboard_item(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
+    watcher: State<'_, ClipboardWatcherState>,
     id: String,
+    auto_paste: Option<bool>,
 ) -> AppResult<()> {
     let db = sessions.active_db()?;
     let item = db.get_clipboard_item(&id)?;
     clipboard::copy_item_to_os_clipboard(&db, &item)?;
     let _ = app.emit(EVENT_CLIPBOARD_CHANGED, &id);
+    if auto_paste.unwrap_or(false) {
+        let prev_hwnd = watcher.take_previous_hwnd();
+        let _ = windows::close_clipboard_window(&app);
+        clipboard::paste_to_previous_window(prev_hwnd);
+    }
     Ok(())
 }
 

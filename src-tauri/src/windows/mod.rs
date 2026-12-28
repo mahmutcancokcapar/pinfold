@@ -551,11 +551,18 @@ pub fn open_image_viewer_window(app: &AppHandle, src: &str) -> AppResult<()> {
 
 pub fn open_clipboard_window(app: &AppHandle) -> AppResult<()> {
     if let Some(existing) = app.get_webview_window(CLIPBOARD_WINDOW_LABEL) {
+        if !existing.is_focused().unwrap_or(false) {
+            app.state::<crate::clipboard::ClipboardWatcherState>()
+                .capture_foreground_window();
+        }
         let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_focus();
         return Ok(());
     }
+
+    app.state::<crate::clipboard::ClipboardWatcherState>()
+        .capture_foreground_window();
 
     let monitors = collect_monitor_rects(app);
     let primary = monitors.first().copied().unwrap_or(Rect {
