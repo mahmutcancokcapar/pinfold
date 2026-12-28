@@ -79,7 +79,12 @@ export const pinfoldApi = {
     invoke<AppSettings>('set_quick_capture_shortcut', { shortcut }),
   setScreenshotShortcut: (shortcut: string) =>
     invoke<AppSettings>('set_screenshot_shortcut', { shortcut }),
-  captureScreenshotNote: () => invoke<Note>('capture_screenshot_note'),
+  captureScreenshotNote: () => invoke<void>('capture_screenshot_note'),
+  getPendingScreenshot: () =>
+    invoke<{ dataUrl: string; width: number; height: number } | null>('get_pending_screenshot'),
+  commitScreenshotNote: (pngBytes: number[]) =>
+    invoke<Note>('commit_screenshot_note', { pngBytes }),
+  cancelScreenshotOverlay: () => invoke<void>('cancel_screenshot_overlay'),
   setLaunchOnStartup: (enabled: boolean) =>
     invoke<AppSettings>('set_launch_on_startup', { enabled }),
   listRevisions: (noteId: string) => invoke<NoteRevision[]>('list_revisions', { noteId }),

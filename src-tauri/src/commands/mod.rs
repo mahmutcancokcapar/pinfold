@@ -5,7 +5,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::accounts::{Account, AuthResult};
 use crate::backup;
-use crate::capture;
+use crate::capture::{self, PendingCaptureState, PendingScreenshotPayload};
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
     AppSettings, BackupImportResult, CreateNoteInput, ExportFormat, ListNotesFilter, Note,
@@ -489,9 +489,35 @@ pub fn set_screenshot_shortcut(
 pub fn capture_screenshot_note(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
+) -> AppResult<()> {
+    let _ = sessions.active_db()?;
+    capture::start_screenshot_overlay(&app)
+}
+
+#[tauri::command]
+pub fn get_pending_screenshot(
+    pending: State<'_, PendingCaptureState>,
+) -> Option<PendingScreenshotPayload> {
+    pending.get()
+}
+
+#[tauri::command]
+pub fn commit_screenshot_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    png_bytes: Vec<u8>,
 ) -> AppResult<Note> {
     let db = sessions.active_db()?;
-    capture::capture_screen_to_note_and_clipboard(&app, &db)
+    capture::commit_png_to_note_and_clipboard(&app, &db, &png_bytes)
+}
+
+#[tauri::command]
+pub fn cancel_screenshot_overlay(
+    app: AppHandle,
+    pending: State<'_, PendingCaptureState>,
+) -> AppResult<()> {
+    pending.clear();
+    windows::close_screenshot_overlay_window(&app)
 }
 
 #[tauri::command]

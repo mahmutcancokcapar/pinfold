@@ -38,8 +38,8 @@ fn register_screenshot_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()
             if event.state == ShortcutState::Pressed {
                 let handle = app_handle.clone();
                 std::thread::spawn(move || {
-                    if let Ok(db) = handle.state::<SessionManager>().active_db() {
-                        let _ = capture::capture_screen_to_note_and_clipboard(&handle, &db);
+                    if handle.state::<SessionManager>().current_account().is_some() {
+                        let _ = capture::start_screenshot_overlay(&handle);
                     } else {
                         let _ = windows::focus_hub_window(&handle);
                     }

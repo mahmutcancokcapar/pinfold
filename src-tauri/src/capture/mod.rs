@@ -1,9 +1,14 @@
 use std::borrow::Cow;
+use std::io::Cursor;
+use std::sync::Mutex;
 
 use arboard::{Clipboard, ImageData};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use chrono::Local;
+use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use xcap::Monitor;
 
@@ -11,6 +16,37 @@ use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{CreateNoteInput, EditorMode, Note, UpdateNoteInput};
 use crate::windows::{self, EVENT_NOTES_CHANGED};
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingScreenshotPayload {
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Default)]
+pub struct PendingCaptureState {
+    frame: Mutex<Option<PendingScreenshotPayload>>,
+}
+
+impl PendingCaptureState {
+    pub fn set(&self, payload: PendingScreenshotPayload) {
+        if let Ok(mut guard) = self.frame.lock() {
+            *guard = Some(payload);
+        }
+    }
+
+    pub fn get(&self) -> Option<PendingScreenshotPayload> {
+        self.frame.lock().ok().and_then(|g| g.clone())
+    }
+
+    pub fn clear(&self) {
+        if let Ok(mut guard) = self.frame.lock() {
+            *guard = None;
+        }
+    }
+}
 
 fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> AppResult<Vec<u8>> {
     let mut out = Vec::new();
@@ -28,6 +64,36 @@ fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> AppResult<Vec<u8>
     Ok(out)
 }
 
+fn decode_png_to_rgba(png_bytes: &[u8]) -> AppResult<(u32, u32, Vec<u8>)> {
+    let mut decoder = png::Decoder::new(Cursor::new(png_bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
+    let mut reader = decoder
+        .read_info()
+        .map_err(|e| PinfoldError::Window(format!("PNG çözülemedi: {}", e)))?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| PinfoldError::Window(format!("PNG karesi okunamadı: {}", e)))?;
+    buf.truncate(info.buffer_size());
+
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => buf,
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for chunk in buf.as_chunks::<3>().0 {
+                out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+            }
+            out
+        }
+        _ => {
+            return Err(PinfoldError::Window(
+                "Desteklenmeyen PNG renk biçimi.".to_string(),
+            ))
+        }
+    };
+    Ok((info.width, info.height, rgba))
+}
+
 fn media_url_for_attachment(file_name: &str) -> String {
     #[cfg(target_os = "windows")]
     {
@@ -39,7 +105,7 @@ fn media_url_for_attachment(file_name: &str) -> String {
     }
 }
 
-pub fn capture_screen_to_note_and_clipboard(app: &AppHandle, db: &Database) -> AppResult<Note> {
+pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
     let monitors = Monitor::all()
         .map_err(|e| PinfoldError::Window(format!("Ekran bilgisi alınamadı: {}", e)))?;
     let monitor = monitors
@@ -54,16 +120,40 @@ pub fn capture_screen_to_note_and_clipboard(app: &AppHandle, db: &Database) -> A
     let width = image.width();
     let height = image.height();
     let rgba = image.into_raw();
+    let png_bytes = encode_rgba_to_png(width, height, &rgba)?;
+    let data_url = format!("data:image/png;base64,{}", BASE64.encode(&png_bytes));
 
-    if let Ok(mut clipboard) = Clipboard::new() {
-        let _ = clipboard.set_image(ImageData {
-            width: width as usize,
-            height: height as usize,
-            bytes: Cow::Borrowed(&rgba),
+    app.state::<PendingCaptureState>()
+        .set(PendingScreenshotPayload {
+            data_url,
+            width,
+            height,
         });
+
+    windows::open_screenshot_overlay_window(app)
+}
+
+pub fn commit_png_to_note_and_clipboard(
+    app: &AppHandle,
+    db: &Database,
+    png_bytes: &[u8],
+) -> AppResult<Note> {
+    if png_bytes.is_empty() {
+        return Err(PinfoldError::Validation(
+            "Ekran görüntüsü verisi boş.".to_string(),
+        ));
     }
 
-    let png_bytes = encode_rgba_to_png(width, height, &rgba)?;
+    if let Ok((width, height, rgba)) = decode_png_to_rgba(png_bytes) {
+        if let Ok(mut clipboard) = Clipboard::new() {
+            let _ = clipboard.set_image(ImageData {
+                width: width as usize,
+                height: height as usize,
+                bytes: Cow::Owned(rgba),
+            });
+        }
+    }
+
     let timestamp = Local::now().format("%d.%m.%Y %H:%M").to_string();
     let title = format!("Ekran Görüntüsü — {}", timestamp);
 
@@ -75,7 +165,7 @@ pub fn capture_screen_to_note_and_clipboard(app: &AppHandle, db: &Database) -> A
         ..Default::default()
     })?;
 
-    let attachment = db.save_attachment(&note.id, "image/png", &png_bytes)?;
+    let attachment = db.save_attachment(&note.id, "image/png", png_bytes)?;
     let src = media_url_for_attachment(&attachment.file_name);
     let doc = json!({
         "type": "doc",
@@ -100,6 +190,8 @@ pub fn capture_screen_to_note_and_clipboard(app: &AppHandle, db: &Database) -> A
         ..Default::default()
     })?;
 
+    app.state::<PendingCaptureState>().clear();
+    let _ = windows::close_screenshot_overlay_window(app);
     let _ = windows::open_or_focus_note_window(app, db, &updated);
     let _ = app.emit(EVENT_NOTES_CHANGED, &updated.id);
     let _ = app

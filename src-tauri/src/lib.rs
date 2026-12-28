@@ -16,6 +16,7 @@ use tauri::http::Response;
 use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
+use crate::capture::PendingCaptureState;
 use crate::session::SessionManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -63,6 +64,7 @@ pub fn run() {
             let sessions = SessionManager::open(&app_data_dir)
                 .expect("oturum yöneticisi başlatılamadı");
             app.manage(sessions);
+            app.manage(PendingCaptureState::default());
 
             let session_state = app.state::<SessionManager>();
             let has_session = session_state.current_account().is_some();
@@ -130,6 +132,9 @@ pub fn run() {
             commands::set_quick_capture_shortcut,
             commands::set_screenshot_shortcut,
             commands::capture_screenshot_note,
+            commands::get_pending_screenshot,
+            commands::commit_screenshot_note,
+            commands::cancel_screenshot_overlay,
             commands::set_launch_on_startup,
             commands::list_revisions,
             commands::restore_revision,
