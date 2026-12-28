@@ -63,6 +63,7 @@ export function HubApp() {
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -165,7 +166,9 @@ export function HubApp() {
       const key = event.key.toLowerCase();
 
       if (key === 'escape') {
-        if (shortcutsOpen) {
+        if (confirmEmptyTrash) {
+          setConfirmEmptyTrash(false);
+        } else if (shortcutsOpen) {
           setShortcutsOpen(false);
         } else if (settingsOpen) {
           setSettingsOpen(false);
@@ -208,7 +211,7 @@ export function HubApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [account, handleCreateNote, missedModalOpen, query, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
+  }, [account, confirmEmptyTrash, handleCreateNote, missedModalOpen, query, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     if (patch.theme) {
@@ -473,7 +476,7 @@ export function HubApp() {
               {view === 'trash' && notes.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => void pinfoldApi.emptyTrash()}
+                  onClick={() => setConfirmEmptyTrash(true)}
                   className="flex h-9 items-center rounded-md px-3 text-xs font-medium transition-colors hover:brightness-105"
                   style={{
                     backgroundColor: 'var(--hub-danger-soft)',
@@ -611,6 +614,64 @@ export function HubApp() {
           }}
           onClose={() => setMissedModalOpen(false)}
         />
+      )}
+
+      {confirmEmptyTrash && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]"
+          onClick={() => setConfirmEmptyTrash(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-md border p-5"
+            style={{
+              backgroundColor: 'var(--hub-surface)',
+              borderColor: 'var(--hub-border)',
+              color: 'var(--hub-ink)',
+              boxShadow: 'var(--shadow-popover)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
+              >
+                <Trash size={18} weight="duotone" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold">Çöp kutusu boşaltılsın mı?</h2>
+                <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                  Çöp kutusundaki {notes.length} not kalıcı olarak silinecek. Bu işlem geri alınamaz.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmEmptyTrash(false)}
+                className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-85"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                }}
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await pinfoldApi.emptyTrash();
+                  setConfirmEmptyTrash(false);
+                }}
+                className="rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-all hover:brightness-105"
+                style={{ backgroundColor: 'var(--hub-danger)' }}
+              >
+                Kalıcı Olarak Sil
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {shortcutsOpen && (
