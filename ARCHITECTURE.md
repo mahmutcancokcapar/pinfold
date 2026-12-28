@@ -217,3 +217,51 @@ Bu proje Windows WebView2 ve React 19 üzerinde gerçek ortamda test edilerek a�
 
 ### CI/CD Yayınlama
 `.github/workflows/release.yml` dosyası `v*` tag'i gönderildiğinde otomatik olarak tüm frontend/Rust kontrollerini çalıştırır, imzalı Windows NSIS kurulum sihirbazını ve `latest.json` dosyasını oluşturup GitHub Releases'a yükler. Ayrıntılı sürüm adımları için **[RELEASING.md](./RELEASING.md)** dosyasına bakın.
+
+---
+
+## 9. Yeni Özellik Ekleme Rehberi (Nasıl Yapılır?)
+
+Projeye yeni bir özellik eklerken aşağıdaki adım adım kontrol listelerini izleyin:
+
+### A. Yeni Bir Tauri IPC Komutu Ekleme
+1. **Rust model/DTO:** Gerekliyse `src-tauri/src/domain/models.rs` içine `#[serde(rename_all = "camelCase")]` ile struct ekleyin.
+2. **Komut fonksiyonu:** `src-tauri/src/commands/mod.rs` içine `#[tauri::command]` fonksiyonu yazın.
+   - Pencere açıyorsa **mutlaka `pub async fn`** yapın.
+   - Aktif kullanıcı veritabanına `sessions.active_db()?` üzerinden erişin.
+   - Başka pencereleri ilgilendiren bir değişiklik yaptıysanız ilgili `pinfold:*` olayını `app.emit(...)` ile yayınlayın.
+3. **Kayıt:** `src-tauri/src/lib.rs` içindeki `tauri::generate_handler![...]` listesine komutu ekleyin.
+4. **Frontend tipi & istemcisi:** `src/shared/types/note.ts` içine TypeScript tipini, `src/shared/api/pinfold.ts` içine `pinfoldApi` metodunu ekleyin.
+
+### B. Yeni Bir Pencere Türü Ekleme
+1. Kök dizine `<pencere>.html` ve `src/entries/<pencere>.tsx` dosyalarını ekleyin.
+2. `vite.config.ts` içindeki `rollupOptions.input` nesnesine yeni HTML girişini ekleyin.
+3. `src-tauri/capabilities/default.json` içindeki `"windows"` dizisine pencere etiketini ekleyin (aksi halde Tauri izin hatası verir).
+4. `src-tauri/src/windows/mod.rs` içinde pencere açma fonksiyonunu yazın:
+   - Beyaz parlama olmaması için `.visible(false)` ile oluşturun.
+   - React bileşeni mount olduğunda `window.setTimeout(() => void getCurrentWindow().show().then(() => void getCurrentWindow().setFocus()), 0)` ile görünür yapın.
+5. Oturum kapanınca pencerenin kapanması için `commands/mod.rs` içindeki `logout_account` ve `delete_current_account` fonksiyonlarına `close_<pencere>_window(&app)` çağrısını ekleyin.
+
+### C. Yeni Veritabanı Tablosu veya Kolon Ekleme
+1. `src-tauri/migrations/0005_<aciklama>.sql` dosyasını oluşturun (eski migrasyon dosyalarına dokunmayın).
+2. `src-tauri/src/db/migrations.rs` içindeki `MIGRATIONS` sabitine yeni sürümü ekleyin.
+3. Kullanıcı metni içeren her kolonu yazarken `self.encrypt_field(...)`, okurken `key.decrypt_string(...)` ile şifreleyip çözün.
+4. `src-tauri/src/db/` altında ilgili repo modülüne en az bir `#[cfg(test)]` birim testi ekleyin.
+
+### D. Yeni Ayar (`AppSettings`) Ekleme
+1. `src-tauri/src/domain/models.rs` → `AppSettings`, `Default` ve `UpdateSettingsInput` struct'larına alanı ekleyin.
+2. `src-tauri/src/db/notes_repo.rs` → `get_settings` ve `update_settings` match/if bloklarına SQLite `app_settings` anahtarını ekleyin.
+3. `src/shared/types/note.ts` ve `src/shared/hooks/useTheme.ts` (`DEFAULT_SETTINGS`) dosyalarını güncelleyin.
+4. `src/features/hub/SettingsDrawer.tsx` içine kontrolü ekleyin.
+
+### E. Commit / PR Öncesi Zorunlu Kontrol Listesi
+Her değişiklikten sonra aşağıdaki 5 komutun **sıfır hata ve sıfır uyarı** ile geçmesi zorunludur:
+
+```powershell
+pnpm typecheck
+pnpm lint
+pnpm build
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
