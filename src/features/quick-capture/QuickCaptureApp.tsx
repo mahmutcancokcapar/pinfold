@@ -20,13 +20,13 @@ export function QuickCaptureApp() {
   }, [settings.defaultColor]);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
+    window.setTimeout(() => {
       const win = getCurrentWindow();
       void win.show().then(() => {
         void win.setFocus();
         textareaRef.current?.focus();
       });
-    });
+    }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();

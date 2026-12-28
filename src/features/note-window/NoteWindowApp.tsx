@@ -100,10 +100,10 @@ export function NoteWindowApp() {
   useEffect(() => {
     if ((!note && !loadError) || revealedRef.current) return;
     revealedRef.current = true;
-    requestAnimationFrame(() => {
+    window.setTimeout(() => {
       const win = getCurrentWindow();
       void win.show().then(() => win.setFocus());
-    });
+    }, 0);
   }, [note, loadError]);
 
   useEffect(() => {

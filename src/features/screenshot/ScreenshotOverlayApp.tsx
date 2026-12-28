@@ -263,10 +263,10 @@ export function ScreenshotOverlayApp() {
       redraw();
       if (!revealedRef.current) {
         revealedRef.current = true;
-        requestAnimationFrame(() => {
+        window.setTimeout(() => {
           const win = getCurrentWindow();
           void win.show().then(() => win.setFocus());
-        });
+        }, 0);
       }
     }
   }, [ready, redraw]);

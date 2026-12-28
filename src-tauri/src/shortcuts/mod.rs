@@ -42,7 +42,9 @@ fn register_screenshot_only(app: &AppHandle, shortcut_str: &str) -> AppResult<()
                 let handle = app_handle.clone();
                 std::thread::spawn(move || {
                     if handle.state::<SessionManager>().current_account().is_some() {
-                        let _ = capture::start_screenshot_overlay(&handle);
+                        if let Err(err) = capture::start_screenshot_overlay(&handle) {
+                            eprintln!("[pinfold] screenshot overlay error: {}", err);
+                        }
                     } else {
                         let _ = windows::focus_hub_window(&handle);
                     }
@@ -84,7 +86,9 @@ pub fn register_all_shortcuts(
 ) -> AppResult<()> {
     unregister_all_shortcuts(app);
     register_quick_capture_only(app, quick_capture_shortcut)?;
-    let _ = register_screenshot_only(app, screenshot_shortcut);
+    if let Err(err) = register_screenshot_only(app, screenshot_shortcut) {
+        eprintln!("[pinfold] screenshot shortcut register error: {}", err);
+    }
     register_utility_shortcuts(app);
     Ok(())
 }
@@ -143,4 +147,17 @@ pub fn update_screenshot_shortcut(
 
 pub fn unregister_all_shortcuts(app: &AppHandle) {
     let _ = app.global_shortcut().unregister_all();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_common_single_and_combo_shortcuts() {
+        assert!(parse_shortcut("Alt+Shift+N").is_ok());
+        assert!(parse_shortcut("Pause").is_ok());
+        assert!(parse_shortcut("F9").is_ok());
+        assert!(parse_shortcut("Alt+Shift+S").is_ok());
+    }
 }
