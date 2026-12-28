@@ -8,7 +8,7 @@ use crate::windows;
 
 const HUB_TOGGLE_SHORTCUT: &str = "Alt+Shift+H";
 const GATHER_WINDOWS_SHORTCUT: &str = "Alt+Shift+G";
-const CLIPBOARD_SHORTCUT: &str = "Alt+Shift+V";
+const CLIPBOARD_SHORTCUT: &str = "Alt+V";
 
 fn check_reserved_utility_shortcut(candidate: &str) -> AppResult<()> {
     let c = candidate.trim();

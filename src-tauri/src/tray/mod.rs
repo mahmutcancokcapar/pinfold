@@ -19,7 +19,7 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
     let quick_capture = MenuItem::with_id(app, MENU_QUICK_CAPTURE, "Hızlı Not (Quick Capture)", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
-    let clipboard_item = MenuItem::with_id(app, MENU_CLIPBOARD, "Pano Geçmişi (Alt+Shift+V)", true, None::<&str>)
+    let clipboard_item = MenuItem::with_id(app, MENU_CLIPBOARD, "Pano Geçmişi (Alt+V)", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
     let new_note = MenuItem::with_id(app, MENU_NEW_NOTE, "Yeni Yapışkan Not", true, None::<&str>)
         .map_err(|e| PinfoldError::Window(e.to_string()))?;

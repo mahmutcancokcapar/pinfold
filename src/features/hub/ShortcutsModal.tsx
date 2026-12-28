@@ -22,7 +22,7 @@ export function ShortcutsModal({
       items: [
         { keys: quickCaptureShortcut, label: 'Hızlı Not (Quick Capture)' },
         { keys: screenshotShortcut, label: 'Ekran Görüntüsünü Yeni Nota & Panoya Kaydet' },
-        { keys: 'Alt+Shift+V', label: 'Pano Geçmişini Aç / Gizle' },
+        { keys: 'Alt+V', label: 'Pano Geçmişini Aç / Gizle' },
         { keys: 'Alt+Shift+H', label: "Hub'ı Öne Getir / Gizle" },
         { keys: 'Alt+Shift+G', label: 'Açık Not Pencerelerini Topla' },
       ],

@@ -102,7 +102,7 @@ export function HubTitlebar({
 
         <button
           type="button"
-          title="Pano Geçmişi (Alt+Shift+V)"
+          title="Pano Geçmişi (Alt+V)"
           onClick={onOpenClipboard}
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
