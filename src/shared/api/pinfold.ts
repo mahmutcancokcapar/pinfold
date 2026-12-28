@@ -81,7 +81,7 @@ export const pinfoldApi = {
     invoke<AppSettings>('set_screenshot_shortcut', { shortcut }),
   captureScreenshotNote: () => invoke<void>('capture_screenshot_note'),
   getPendingScreenshot: () =>
-    invoke<{ dataUrl: string; width: number; height: number } | null>('get_pending_screenshot'),
+    invoke<{ imageUrl: string; width: number; height: number } | null>('get_pending_screenshot'),
   commitScreenshotNote: (pngBytes: number[]) =>
     invoke<Note>('commit_screenshot_note', { pngBytes }),
   cancelScreenshotOverlay: () => invoke<void>('cancel_screenshot_overlay'),

@@ -507,7 +507,7 @@ pub async fn capture_screenshot_note(
 pub fn get_pending_screenshot(
     pending: State<'_, PendingCaptureState>,
 ) -> Option<PendingScreenshotPayload> {
-    pending.get()
+    pending.get_payload()
 }
 
 #[tauri::command]

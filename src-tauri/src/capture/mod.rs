@@ -3,8 +3,6 @@ use std::io::Cursor;
 use std::sync::Mutex;
 
 use arboard::{Clipboard, ImageData};
-use base64::engine::general_purpose::STANDARD as BASE64;
-use base64::Engine;
 use chrono::Local;
 use serde::Serialize;
 use serde_json::json;
@@ -17,28 +15,39 @@ use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{CreateNoteInput, EditorMode, Note, UpdateNoteInput};
 use crate::windows::{self, EVENT_NOTES_CHANGED};
 
+pub const PENDING_SCREENSHOT_KEY: &str = "__pending_screenshot__.png";
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingScreenshotPayload {
-    pub data_url: String,
+    pub image_url: String,
     pub width: u32,
     pub height: u32,
 }
 
+struct StoredFrame {
+    png_bytes: Vec<u8>,
+    payload: PendingScreenshotPayload,
+}
+
 #[derive(Default)]
 pub struct PendingCaptureState {
-    frame: Mutex<Option<PendingScreenshotPayload>>,
+    frame: Mutex<Option<StoredFrame>>,
 }
 
 impl PendingCaptureState {
-    pub fn set(&self, payload: PendingScreenshotPayload) {
+    pub fn set(&self, png_bytes: Vec<u8>, payload: PendingScreenshotPayload) {
         if let Ok(mut guard) = self.frame.lock() {
-            *guard = Some(payload);
+            *guard = Some(StoredFrame { png_bytes, payload });
         }
     }
 
-    pub fn get(&self) -> Option<PendingScreenshotPayload> {
-        self.frame.lock().ok().and_then(|g| g.clone())
+    pub fn get_payload(&self) -> Option<PendingScreenshotPayload> {
+        self.frame.lock().ok().and_then(|g| g.as_ref().map(|f| f.payload.clone()))
+    }
+
+    pub fn get_png_bytes(&self) -> Option<Vec<u8>> {
+        self.frame.lock().ok().and_then(|g| g.as_ref().map(|f| f.png_bytes.clone()))
     }
 
     pub fn clear(&self) {
@@ -129,14 +138,21 @@ pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
     let height = image.height();
     let rgba = image.into_raw();
     let png_bytes = encode_rgba_to_png(width, height, &rgba)?;
-    let data_url = format!("data:image/png;base64,{}", BASE64.encode(&png_bytes));
+    let nonce = Local::now().timestamp_millis();
+    let image_url = format!(
+        "{}?t={}",
+        media_url_for_attachment(PENDING_SCREENSHOT_KEY),
+        nonce
+    );
 
-    app.state::<PendingCaptureState>()
-        .set(PendingScreenshotPayload {
-            data_url,
+    app.state::<PendingCaptureState>().set(
+        png_bytes,
+        PendingScreenshotPayload {
+            image_url,
             width,
             height,
-        });
+        },
+    );
 
     windows::open_screenshot_overlay_window(app)
 }

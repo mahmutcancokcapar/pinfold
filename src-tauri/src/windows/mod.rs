@@ -479,7 +479,7 @@ pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
         height: 1080,
     });
 
-    let _window = WebviewWindowBuilder::new(
+    let window = WebviewWindowBuilder::new(
         app,
         SCREENSHOT_OVERLAY_LABEL,
         WebviewUrl::App("screenshot-overlay.html".into()),
@@ -492,10 +492,11 @@ pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
     .always_on_top(true)
     .skip_taskbar(true)
     .shadow(false)
-    .visible(false)
+    .visible(true)
     .build()
     .map_err(|e| PinfoldError::Window(e.to_string()))?;
 
+    let _ = window.set_focus();
     Ok(())
 }
 

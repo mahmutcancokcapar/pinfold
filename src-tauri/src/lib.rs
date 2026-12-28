@@ -16,7 +16,7 @@ use tauri::http::Response;
 use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-use crate::capture::PendingCaptureState;
+use crate::capture::{PendingCaptureState, PENDING_SCREENSHOT_KEY};
 use crate::session::SessionManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -26,6 +26,24 @@ pub fn run() {
     tauri::Builder::default()
         .register_uri_scheme_protocol("pinfold-media", |ctx, request| {
             let file_name = request.uri().path().trim_start_matches('/');
+            if file_name == PENDING_SCREENSHOT_KEY {
+                let pending = ctx.app_handle().state::<PendingCaptureState>();
+                return match pending.get_png_bytes() {
+                    Some(bytes) => Response::builder()
+                        .status(200)
+                        .header("Content-Type", "image/png")
+                        .header("Cache-Control", "no-store")
+                        .header("Access-Control-Allow-Origin", "*")
+                        .body(bytes)
+                        .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap()),
+                    None => Response::builder()
+                        .status(404)
+                        .header("Access-Control-Allow-Origin", "*")
+                        .body(Vec::new())
+                        .unwrap_or_else(|_| Response::new(Vec::new())),
+                };
+            }
+
             let sessions = ctx.app_handle().state::<SessionManager>();
             let result = sessions
                 .active_db()
@@ -36,6 +54,7 @@ pub fn run() {
                     .status(200)
                     .header("Content-Type", mime)
                     .header("Cache-Control", "private, max-age=3600")
+                    .header("Access-Control-Allow-Origin", "*")
                     .body(bytes)
                     .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap()),
                 Err(_) => Response::builder()
