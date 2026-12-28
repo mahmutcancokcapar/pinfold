@@ -74,9 +74,15 @@ pub fn login_account(
 }
 
 #[tauri::command]
-pub fn logout_account(app: AppHandle, sessions: State<'_, SessionManager>) -> AppResult<()> {
+pub fn logout_account(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    pending: State<'_, PendingCaptureState>,
+) -> AppResult<()> {
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
+    let _ = windows::close_screenshot_overlay_window(&app);
+    pending.clear();
     shortcuts::unregister_all_shortcuts(&app);
     sessions.logout()?;
     let _ = app.emit(EVENT_AUTH_CHANGED, Option::<Account>::None);
@@ -112,10 +118,13 @@ pub fn reset_account_password(
 pub fn delete_current_account(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
+    pending: State<'_, PendingCaptureState>,
     password: String,
 ) -> AppResult<()> {
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
+    let _ = windows::close_screenshot_overlay_window(&app);
+    pending.clear();
     shortcuts::unregister_all_shortcuts(&app);
     sessions.delete_current_account(&password)?;
     let _ = app.emit(EVENT_AUTH_CHANGED, Option::<Account>::None);

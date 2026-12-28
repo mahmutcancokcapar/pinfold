@@ -106,6 +106,14 @@ fn media_url_for_attachment(file_name: &str) -> String {
 }
 
 pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
+    if app
+        .get_webview_window(windows::SCREENSHOT_OVERLAY_LABEL)
+        .is_some()
+    {
+        app.state::<PendingCaptureState>().clear();
+        return windows::close_screenshot_overlay_window(app);
+    }
+
     let monitors = Monitor::all()
         .map_err(|e| PinfoldError::Window(format!("Ekran bilgisi alınamadı: {}", e)))?;
     let monitor = monitors

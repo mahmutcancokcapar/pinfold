@@ -371,18 +371,18 @@ export function NoteWindowApp() {
       } else if (key === 'm' && !event.shiftKey) {
         event.preventDefault();
         void handleToggleCollapsed();
-      } else if (key === 'm' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+      } else if (key === 'm' && event.shiftKey && note && !note.window.isCollapsed && !(note.isLocked && !unlocked)) {
         event.preventDefault();
         void handleToggleMode();
-      } else if (key === 'r' && event.shiftKey) {
+      } else if (key === 'r' && event.shiftKey && note && !note.window.isCollapsed) {
         event.preventDefault();
         togglePopover('reminder');
-      } else if (key === 'h' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+      } else if (key === 'h' && event.shiftKey && note && !note.window.isCollapsed && !(note.isLocked && !unlocked)) {
         event.preventDefault();
         void flushSave();
         setActivePopover('none');
         setShowHistory((prev) => !prev);
-      } else if (key === 'l' && event.shiftKey && note && !(note.isLocked && !unlocked)) {
+      } else if (key === 'l' && event.shiftKey && note && !note.window.isCollapsed && !(note.isLocked && !unlocked)) {
         event.preventDefault();
         void handleToggleLock();
       } else if (key === 'o' && event.shiftKey) {

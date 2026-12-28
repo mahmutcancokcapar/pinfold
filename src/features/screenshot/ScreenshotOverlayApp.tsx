@@ -452,7 +452,7 @@ export function ScreenshotOverlayApp() {
       : Math.max(12, selection.y - 54)
     : 16;
   const toolbarLeft = selection
-    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 520))
+    ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 650))
     : 16;
 
   const toolButtons: { id: Tool; label: string; icon: typeof Pencil }[] = [
