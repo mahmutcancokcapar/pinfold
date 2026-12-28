@@ -1,0 +1,384 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Archive,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  ShieldCheck,
+  StickyNote,
+  Trash2,
+  X,
+} from 'lucide-react';
+
+import { HubTitlebar } from '@/features/hub/HubTitlebar';
+import { NoteCard } from '@/features/hub/NoteCard';
+import { SettingsDrawer } from '@/features/hub/SettingsDrawer';
+import { UpdateBanner } from '@/features/hub/UpdateBanner';
+import { pinfoldApi } from '@/shared/api/pinfold';
+import { useAppSettings } from '@/shared/hooks/useTheme';
+import { applyThemeMode, NOTE_PALETTE } from '@/shared/theme/palette';
+import type { AppSettings, HubLayout, Note, NoteColor, NoteView } from '@/shared/types/note';
+
+const VIEW_ITEMS: { id: NoteView; label: string; icon: typeof StickyNote }[] = [
+  { id: 'active', label: 'Tüm Notlar', icon: StickyNote },
+  { id: 'archived', label: 'Arşiv', icon: Archive },
+  { id: 'trash', label: 'Çöp Kutusu', icon: Trash2 },
+];
+
+export function HubApp() {
+  const { settings, setSettings } = useAppSettings();
+  const [view, setView] = useState<NoteView>('active');
+  const [query, setQuery] = useState('');
+  const [colorFilter, setColorFilter] = useState<NoteColor | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadNotes = useCallback(async () => {
+    try {
+      const items = await pinfoldApi.listNotes({
+        view,
+        query: query.trim() || undefined,
+        color: colorFilter,
+      });
+      setNotes(items);
+    } finally {
+      setLoading(false);
+    }
+  }, [view, query, colorFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadNotes();
+    }, query ? 120 : 0);
+    return () => window.clearTimeout(timer);
+  }, [loadNotes, query]);
+
+  useEffect(() => {
+    const unlistenPromise = pinfoldApi.onNotesChanged(() => {
+      void loadNotes();
+    });
+    return () => {
+      void unlistenPromise.then((fn) => fn());
+    };
+  }, [loadNotes]);
+
+  const handleCreateNote = useCallback(async () => {
+    await pinfoldApi.createNote({
+      color: colorFilter ?? settings.defaultColor,
+      openWindow: true,
+    });
+  }, [colorFilter, settings.defaultColor]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        void handleCreateNote();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleCreateNote]);
+
+  const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
+    if (patch.theme) {
+      applyThemeMode(patch.theme);
+    }
+    const updated = await pinfoldApi.updateSettings(patch);
+    setSettings(updated);
+  };
+
+  const handleSetLayout = (hubLayout: HubLayout) => {
+    void handleUpdateSettings({ hubLayout });
+  };
+
+  const handleTogglePin = async (note: Note) => {
+    await pinfoldApi.updateNote({ id: note.id, isPinned: !note.isPinned });
+  };
+
+  return (
+    <div
+      className="flex h-full flex-col overflow-hidden border"
+      style={{
+        backgroundColor: 'var(--hub-bg)',
+        borderColor: 'var(--hub-border)',
+        color: 'var(--hub-ink)',
+      }}
+    >
+      <HubTitlebar
+        onGatherWindows={() => void pinfoldApi.gatherNoteWindows()}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <UpdateBanner enabled={settings.autoCheckUpdates} />
+
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className="flex w-56 shrink-0 flex-col justify-between border-r p-3.5"
+          style={{
+            backgroundColor: 'var(--hub-sidebar)',
+            borderColor: 'var(--hub-border)',
+          }}
+        >
+          <div className="flex flex-col gap-5">
+            <button
+              type="button"
+              onClick={() => void handleCreateNote()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-all hover:brightness-105 active:scale-[0.99]"
+              style={{ backgroundColor: 'var(--hub-accent)' }}
+            >
+              <Plus size={16} strokeWidth={2.4} />
+              <span>Yeni Not</span>
+            </button>
+
+            <nav className="flex flex-col gap-1">
+              {VIEW_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setView(item.id)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--hub-surface)' : 'transparent',
+                      color: active ? 'var(--hub-ink)' : 'var(--hub-ink-muted)',
+                      boxShadow: active ? 'var(--shadow-card)' : 'none',
+                    }}
+                  >
+                    <Icon size={15.5} style={{ color: active ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between px-1">
+                <span className="text-[11px] font-semibold tracking-wider uppercase" style={{ color: 'var(--hub-ink-subtle)' }}>
+                  Renk Filtresi
+                </span>
+                {colorFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setColorFilter(null)}
+                    className="text-[11px] font-medium hover:underline"
+                    style={{ color: 'var(--hub-accent)' }}
+                  >
+                    Temizle
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 px-1">
+                {NOTE_PALETTE.map((item) => {
+                  const selected = colorFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      title={item.label}
+                      onClick={() => setColorFilter(selected ? null : item.id)}
+                      className="h-5 w-5 rounded-full transition-transform hover:scale-110"
+                      style={{
+                        backgroundColor: item.swatch,
+                        border: `1.5px solid ${item.swatchBorder}`,
+                        boxShadow: selected
+                          ? '0 0 0 2px var(--hub-sidebar), 0 0 0 3.5px var(--hub-accent)'
+                          : 'none',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px]"
+            style={{ color: 'var(--hub-ink-subtle)' }}
+          >
+            <ShieldCheck size={14} style={{ color: 'var(--hub-accent)' }} />
+            <span>Tamamen yerel · Bulutsuz</span>
+          </div>
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div
+            className="flex items-center justify-between gap-3 border-b px-6 py-3.5"
+            style={{ borderColor: 'var(--hub-border)' }}
+          >
+            <div
+              className="flex max-w-md flex-1 items-center gap-2 rounded-xl border px-3 py-2 transition-colors focus-within:border-[var(--hub-accent)]"
+              style={{
+                backgroundColor: 'var(--hub-surface)',
+                borderColor: 'var(--hub-border)',
+              }}
+            >
+              <Search size={15} style={{ color: 'var(--hub-ink-subtle)' }} />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Notlarda ara… (Ctrl+K)"
+                className="w-full bg-transparent text-[13.5px] outline-none select-text placeholder:text-[var(--hub-ink-subtle)]"
+                style={{ color: 'var(--hub-ink)' }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ color: 'var(--hub-ink-subtle)' }}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {view === 'trash' && notes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void pinfoldApi.emptyTrash()}
+                  className="rounded-xl px-3 py-1.5 text-xs font-medium transition-colors"
+                  style={{
+                    backgroundColor: 'var(--hub-danger-soft)',
+                    color: 'var(--hub-danger)',
+                  }}
+                >
+                  Çöp Kutusunu Boşalt
+                </button>
+              )}
+
+              <div
+                className="flex items-center rounded-xl border p-0.5"
+                style={{
+                  backgroundColor: 'var(--hub-surface)',
+                  borderColor: 'var(--hub-border)',
+                }}
+              >
+                <button
+                  type="button"
+                  title="Kart Görünümü"
+                  onClick={() => handleSetLayout('grid')}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
+                  style={{
+                    backgroundColor: settings.hubLayout === 'grid' ? 'var(--hub-sidebar)' : 'transparent',
+                    color: settings.hubLayout === 'grid' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
+                  }}
+                >
+                  <LayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  title="Liste Görünümü"
+                  onClick={() => handleSetLayout('list')}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
+                  style={{
+                    backgroundColor: settings.hubLayout === 'list' ? 'var(--hub-sidebar)' : 'transparent',
+                    color: settings.hubLayout === 'list' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
+                  }}
+                >
+                  <List size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            {loading ? null : notes.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <div
+                  className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
+                  style={{ backgroundColor: 'var(--hub-sidebar)', color: 'var(--hub-accent)' }}
+                >
+                  <StickyNote size={22} />
+                </div>
+                <p className="text-[14.5px] font-medium" style={{ color: 'var(--hub-ink)' }}>
+                  {query
+                    ? 'Aramanızla eşleşen not bulunamadı'
+                    : view === 'archived'
+                      ? 'Arşivde henüz not yok'
+                      : view === 'trash'
+                        ? 'Çöp kutusu boş'
+                        : 'İlk yapışkan notunu oluştur'}
+                </p>
+                <p className="mt-1 max-w-xs text-[12.5px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                  {query
+                    ? 'Farklı bir anahtar kelime deneyebilir veya renk filtresini temizleyebilirsin.'
+                    : view === 'active'
+                      ? 'Ctrl+N ile anında bağımsız bir not penceresi açabilirsin.'
+                      : 'Pencereyi kapatmak notları silmez; hepsi burada güvenle saklanır.'}
+                </p>
+                {view === 'active' && !query && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateNote()}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-all hover:brightness-105"
+                    style={{ backgroundColor: 'var(--hub-accent)' }}
+                  >
+                    <Plus size={14} />
+                    <span>Yeni Not Oluştur</span>
+                  </button>
+                )}
+              </div>
+            ) : settings.hubLayout === 'list' ? (
+              <div className="flex flex-col gap-2.5">
+                {notes.map((note) => (
+                  <NoteCard
+                    key={note.id}
+                    note={note}
+                    layout="list"
+                    view={view}
+                    onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
+                    onTogglePin={(n) => void handleTogglePin(n)}
+                    onArchive={(id) => void pinfoldApi.archiveNote(id)}
+                    onUnarchive={(id) => void pinfoldApi.unarchiveNote(id)}
+                    onTrash={(id) => void pinfoldApi.trashNote(id)}
+                    onRestore={(id) => void pinfoldApi.restoreNote(id)}
+                    onDeleteForever={(id) => void pinfoldApi.deleteNotePermanently(id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {notes.map((note) => (
+                  <NoteCard
+                    key={note.id}
+                    note={note}
+                    layout="grid"
+                    view={view}
+                    onOpen={(id) => void pinfoldApi.openNoteWindow(id)}
+                    onTogglePin={(n) => void handleTogglePin(n)}
+                    onArchive={(id) => void pinfoldApi.archiveNote(id)}
+                    onUnarchive={(id) => void pinfoldApi.unarchiveNote(id)}
+                    onTrash={(id) => void pinfoldApi.trashNote(id)}
+                    onRestore={(id) => void pinfoldApi.restoreNote(id)}
+                    onDeleteForever={(id) => void pinfoldApi.deleteNotePermanently(id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {settingsOpen && (
+        <SettingsDrawer
+          settings={settings}
+          onUpdate={handleUpdateSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

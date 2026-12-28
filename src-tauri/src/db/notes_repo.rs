@@ -1,0 +1,571 @@
+use chrono::Utc;
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use uuid::Uuid;
+
+use crate::db::Database;
+use crate::domain::error::{AppResult, PinfoldError};
+use crate::domain::models::{
+    sanitize_color, AppSettings, CreateNoteInput, EditorMode, ListNotesFilter, Note, NoteView,
+    NoteWindowState, UpdateNoteInput, UpdateSettingsInput, UpdateWindowStateInput,
+};
+use crate::domain::turkish::{build_fts_query, normalize_turkish};
+
+const SELECT_NOTE_COLUMNS: &str = "
+    n.id, n.title, n.content_json, n.content_text, n.editor_mode, n.color,
+    n.is_pinned, n.is_archived, n.is_locked, n.deleted_at, n.created_at, n.updated_at,
+    w.is_open, w.x, w.y, w.width, w.height, w.always_on_top, w.opacity, w.is_collapsed, w.expanded_height
+";
+
+fn map_note_row(row: &Row<'_>) -> rusqlite::Result<Note> {
+    let id: String = row.get(0)?;
+    let editor_mode_str: String = row.get(4)?;
+    Ok(Note {
+        id: id.clone(),
+        title: row.get(1)?,
+        content_json: row.get(2)?,
+        content_text: row.get(3)?,
+        editor_mode: EditorMode::from_db(&editor_mode_str),
+        color: row.get(5)?,
+        is_pinned: row.get::<_, i64>(6)? != 0,
+        is_archived: row.get::<_, i64>(7)? != 0,
+        is_locked: row.get::<_, i64>(8)? != 0,
+        deleted_at: row.get(9)?,
+        created_at: row.get(10)?,
+        updated_at: row.get(11)?,
+        window: NoteWindowState {
+            note_id: id,
+            is_open: row.get::<_, i64>(12)? != 0,
+            x: row.get(13)?,
+            y: row.get(14)?,
+            width: row.get(15)?,
+            height: row.get(16)?,
+            always_on_top: row.get::<_, i64>(17)? != 0,
+            opacity: row.get(18)?,
+            is_collapsed: row.get::<_, i64>(19)? != 0,
+            expanded_height: row.get(20)?,
+        },
+    })
+}
+
+fn sync_fts_entry(
+    conn: &Connection,
+    note_id: &str,
+    title: &str,
+    content_text: &str,
+    is_locked: bool,
+    deleted_at: Option<&str>,
+) -> AppResult<()> {
+    conn.execute("DELETE FROM notes_fts WHERE note_id = ?1", params![note_id])?;
+    if !is_locked && deleted_at.is_none() {
+        let title_norm = normalize_turkish(title);
+        let body_norm = normalize_turkish(content_text);
+        conn.execute(
+            "INSERT INTO notes_fts (note_id, title_norm, body_norm) VALUES (?1, ?2, ?3)",
+            params![note_id, title_norm, body_norm],
+        )?;
+    }
+    Ok(())
+}
+
+fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
+    let sql = format!(
+        "SELECT {} FROM notes n JOIN note_windows w ON w.note_id = n.id WHERE n.id = ?1",
+        SELECT_NOTE_COLUMNS
+    );
+    conn.query_row(&sql, params![id], map_note_row)
+        .optional()?
+        .ok_or_else(|| PinfoldError::NotFound(id.to_string()))
+}
+
+impl Database {
+    pub fn create_note(&self, input: CreateNoteInput) -> AppResult<Note> {
+        let settings = self.get_settings()?;
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        let title = input.title.unwrap_or_default();
+        let content_json = input.content_json.unwrap_or_default();
+        let content_text = input.content_text.unwrap_or_default();
+        let search_text = normalize_turkish(&format!("{} {}", title, content_text));
+        let editor_mode = input.editor_mode.unwrap_or(EditorMode::Rich);
+        let color = sanitize_color(input.color.as_deref().unwrap_or(&settings.default_color));
+        let is_open = i64::from(input.open_window.unwrap_or(true));
+
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT INTO notes (
+                    id, title, content_json, content_text, search_text, editor_mode, color,
+                    is_pinned, is_archived, is_locked, deleted_at, created_at, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, NULL, ?8, ?9)",
+                params![
+                    id,
+                    title,
+                    content_json,
+                    content_text,
+                    search_text,
+                    editor_mode.as_str(),
+                    color,
+                    now,
+                    now
+                ],
+            )?;
+            tx.execute(
+                "INSERT INTO note_windows (
+                    note_id, is_open, width, height, always_on_top, opacity, is_collapsed
+                ) VALUES (?1, ?2, 340, 380, 0, 1.0, 0)",
+                params![id, is_open],
+            )?;
+            sync_fts_entry(&tx, &id, &title, &content_text, false, None)?;
+            tx.commit()?;
+            fetch_note_by_id(conn, &id)
+        })
+    }
+
+    pub fn get_note(&self, id: &str) -> AppResult<Note> {
+        self.with_conn(|conn| fetch_note_by_id(conn, id))
+    }
+
+    pub fn list_notes(&self, filter: ListNotesFilter) -> AppResult<Vec<Note>> {
+        self.with_conn(|conn| {
+            let fts_query = filter.query.as_deref().and_then(build_fts_query);
+            let mut sql = String::from("SELECT ");
+            sql.push_str(SELECT_NOTE_COLUMNS);
+            sql.push_str(" FROM notes n JOIN note_windows w ON w.note_id = n.id ");
+
+            let mut conditions: Vec<String> = Vec::new();
+            let mut bound: Vec<String> = Vec::new();
+
+            if let Some(fts) = fts_query {
+                sql.push_str("JOIN notes_fts f ON f.note_id = n.id ");
+                bound.push(fts);
+                conditions.push(format!("notes_fts MATCH ?{}", bound.len()));
+            }
+
+            match filter.view {
+                NoteView::Active => {
+                    conditions.push("n.deleted_at IS NULL AND n.is_archived = 0".to_string());
+                }
+                NoteView::Archived => {
+                    conditions.push("n.deleted_at IS NULL AND n.is_archived = 1".to_string());
+                }
+                NoteView::Trash => {
+                    conditions.push("n.deleted_at IS NOT NULL".to_string());
+                }
+            }
+
+            if let Some(color) = filter.color.filter(|c| !c.trim().is_empty()) {
+                bound.push(sanitize_color(&color));
+                conditions.push(format!("n.color = ?{}", bound.len()));
+            }
+
+            if !conditions.is_empty() {
+                sql.push_str("WHERE ");
+                sql.push_str(&conditions.join(" AND "));
+                sql.push(' ');
+            }
+
+            sql.push_str("ORDER BY n.is_pinned DESC, n.updated_at DESC");
+
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(bound.iter()), map_note_row)?;
+
+            let mut notes = Vec::new();
+            for row in rows {
+                notes.push(row?);
+            }
+            Ok(notes)
+        })
+    }
+
+    pub fn update_note(&self, input: UpdateNoteInput) -> AppResult<Note> {
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, &input.id)?;
+            let title = input.title.unwrap_or(existing.title);
+            let content_json = input.content_json.unwrap_or(existing.content_json);
+            let content_text = input.content_text.unwrap_or(existing.content_text);
+            let editor_mode = input.editor_mode.unwrap_or(existing.editor_mode);
+            let color = input
+                .color
+                .map(|c| sanitize_color(&c))
+                .unwrap_or(existing.color);
+            let is_pinned = input.is_pinned.unwrap_or(existing.is_pinned);
+            let search_text = normalize_turkish(&format!("{} {}", title, content_text));
+            let now = Utc::now().to_rfc3339();
+
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE notes SET
+                    title = ?1,
+                    content_json = ?2,
+                    content_text = ?3,
+                    search_text = ?4,
+                    editor_mode = ?5,
+                    color = ?6,
+                    is_pinned = ?7,
+                    updated_at = ?8
+                 WHERE id = ?9",
+                params![
+                    title,
+                    content_json,
+                    content_text,
+                    search_text,
+                    editor_mode.as_str(),
+                    color,
+                    i64::from(is_pinned),
+                    now,
+                    input.id
+                ],
+            )?;
+            sync_fts_entry(
+                &tx,
+                &input.id,
+                &title,
+                &content_text,
+                existing.is_locked,
+                existing.deleted_at.as_deref(),
+            )?;
+            tx.commit()?;
+            fetch_note_by_id(conn, &input.id)
+        })
+    }
+
+    pub fn set_archived(&self, id: &str, archived: bool) -> AppResult<Note> {
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, id)?;
+            let now = Utc::now().to_rfc3339();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE notes SET is_archived = ?1, updated_at = ?2 WHERE id = ?3",
+                params![i64::from(archived), now, id],
+            )?;
+            if archived {
+                tx.execute(
+                    "UPDATE note_windows SET is_open = 0 WHERE note_id = ?1",
+                    params![id],
+                )?;
+            }
+            sync_fts_entry(
+                &tx,
+                id,
+                &existing.title,
+                &existing.content_text,
+                existing.is_locked,
+                existing.deleted_at.as_deref(),
+            )?;
+            tx.commit()?;
+            fetch_note_by_id(conn, id)
+        })
+    }
+
+    pub fn move_to_trash(&self, id: &str) -> AppResult<Note> {
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, id)?;
+            let now = Utc::now().to_rfc3339();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE notes SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )?;
+            tx.execute(
+                "UPDATE note_windows SET is_open = 0 WHERE note_id = ?1",
+                params![id],
+            )?;
+            sync_fts_entry(
+                &tx,
+                id,
+                &existing.title,
+                &existing.content_text,
+                existing.is_locked,
+                Some(&now),
+            )?;
+            tx.commit()?;
+            fetch_note_by_id(conn, id)
+        })
+    }
+
+    pub fn restore_from_trash(&self, id: &str) -> AppResult<Note> {
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, id)?;
+            let now = Utc::now().to_rfc3339();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE notes SET deleted_at = NULL, is_archived = 0, updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )?;
+            sync_fts_entry(
+                &tx,
+                id,
+                &existing.title,
+                &existing.content_text,
+                existing.is_locked,
+                None,
+            )?;
+            tx.commit()?;
+            fetch_note_by_id(conn, id)
+        })
+    }
+
+    pub fn delete_permanently(&self, id: &str) -> AppResult<()> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM notes_fts WHERE note_id = ?1", params![id])?;
+            let affected = tx.execute("DELETE FROM notes WHERE id = ?1", params![id])?;
+            tx.commit()?;
+            if affected == 0 {
+                return Err(PinfoldError::NotFound(id.to_string()));
+            }
+            Ok(())
+        })
+    }
+
+    pub fn empty_trash(&self) -> AppResult<usize> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "DELETE FROM notes_fts WHERE note_id IN (SELECT id FROM notes WHERE deleted_at IS NOT NULL)",
+                [],
+            )?;
+            let removed = tx.execute("DELETE FROM notes WHERE deleted_at IS NOT NULL", [])?;
+            tx.commit()?;
+            Ok(removed)
+        })
+    }
+
+    pub fn update_window_state(&self, input: UpdateWindowStateInput) -> AppResult<Note> {
+        self.with_conn(|conn| {
+            let existing = fetch_note_by_id(conn, &input.note_id)?;
+            let w = existing.window;
+            let is_open = input.is_open.unwrap_or(w.is_open);
+            let x = input.x.or(w.x);
+            let y = input.y.or(w.y);
+            let width = input.width.unwrap_or(w.width).clamp(240, 1400);
+            let height = input.height.unwrap_or(w.height).clamp(180, 1200);
+            let always_on_top = input.always_on_top.unwrap_or(w.always_on_top);
+            let opacity = input.opacity.unwrap_or(w.opacity).clamp(0.35, 1.0);
+            let is_collapsed = input.is_collapsed.unwrap_or(w.is_collapsed);
+            let expanded_height = input.expanded_height.or(w.expanded_height);
+
+            conn.execute(
+                "UPDATE note_windows SET
+                    is_open = ?1,
+                    x = ?2,
+                    y = ?3,
+                    width = ?4,
+                    height = ?5,
+                    always_on_top = ?6,
+                    opacity = ?7,
+                    is_collapsed = ?8,
+                    expanded_height = ?9
+                 WHERE note_id = ?10",
+                params![
+                    i64::from(is_open),
+                    x,
+                    y,
+                    width,
+                    height,
+                    i64::from(always_on_top),
+                    opacity,
+                    i64::from(is_collapsed),
+                    expanded_height,
+                    input.note_id
+                ],
+            )?;
+            fetch_note_by_id(conn, &input.note_id)
+        })
+    }
+
+    pub fn list_open_window_notes(&self) -> AppResult<Vec<Note>> {
+        self.with_conn(|conn| {
+            let sql = format!(
+                "SELECT {} FROM notes n
+                 JOIN note_windows w ON w.note_id = n.id
+                 WHERE w.is_open = 1 AND n.deleted_at IS NULL AND n.is_archived = 0
+                 ORDER BY n.updated_at ASC",
+                SELECT_NOTE_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map([], map_note_row)?;
+            let mut notes = Vec::new();
+            for row in rows {
+                notes.push(row?);
+            }
+            Ok(notes)
+        })
+    }
+
+    pub fn get_settings(&self) -> AppResult<AppSettings> {
+        self.with_conn(|conn| {
+            let mut settings = AppSettings::default();
+            let mut stmt = conn.prepare("SELECT key, value FROM app_settings")?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+
+            for entry in rows {
+                let (key, value) = entry?;
+                match key.as_str() {
+                    "theme" if matches!(value.as_str(), "light" | "dark" | "system") => {
+                        settings.theme = value;
+                    }
+                    "default_color" => {
+                        settings.default_color = sanitize_color(&value);
+                    }
+                    "restore_open_notes" => {
+                        settings.restore_open_notes = value == "true";
+                    }
+                    "auto_check_updates" => {
+                        settings.auto_check_updates = value == "true";
+                    }
+                    "hub_layout" if matches!(value.as_str(), "grid" | "list") => {
+                        settings.hub_layout = value;
+                    }
+                    _ => {}
+                }
+            }
+            Ok(settings)
+        })
+    }
+
+    pub fn update_settings(&self, input: UpdateSettingsInput) -> AppResult<AppSettings> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            if let Some(theme) = input.theme.filter(|t| matches!(t.as_str(), "light" | "dark" | "system")) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('theme', ?1)",
+                    params![theme],
+                )?;
+            }
+            if let Some(color) = input.default_color {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('default_color', ?1)",
+                    params![sanitize_color(&color)],
+                )?;
+            }
+            if let Some(restore) = input.restore_open_notes {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('restore_open_notes', ?1)",
+                    params![if restore { "true" } else { "false" }],
+                )?;
+            }
+            if let Some(auto_updates) = input.auto_check_updates {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('auto_check_updates', ?1)",
+                    params![if auto_updates { "true" } else { "false" }],
+                )?;
+            }
+            if let Some(layout) = input.hub_layout.filter(|l| matches!(l.as_str(), "grid" | "list")) {
+                tx.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('hub_layout', ?1)",
+                    params![layout],
+                )?;
+            }
+            tx.commit()?;
+            Ok(())
+        })?;
+        self.get_settings()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::tempdir;
+
+    use super::*;
+
+    #[test]
+    fn crud_turkish_search_and_trash_lifecycle() {
+        let dir = tempdir().expect("tempdir");
+        let db = Database::open(dir.path()).expect("db open");
+
+        let note = db
+            .create_note(CreateNoteInput {
+                title: Some("İstanbul Toplantı Notu".to_string()),
+                content_text: Some("Iğdır şubesi için çağrı planı".to_string()),
+                color: Some("sage".to_string()),
+                ..Default::default()
+            })
+            .expect("create note");
+
+        assert_eq!(note.color, "sage");
+        assert!(note.window.is_open);
+
+        let hits = db
+            .list_notes(ListNotesFilter {
+                view: NoteView::Active,
+                query: Some("igdir cagri".to_string()),
+                color: None,
+            })
+            .expect("search");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].id, note.id);
+
+        let trashed = db.move_to_trash(&note.id).expect("trash");
+        assert!(trashed.deleted_at.is_some());
+        assert!(!trashed.window.is_open);
+
+        let active_after_trash = db
+            .list_notes(ListNotesFilter {
+                view: NoteView::Active,
+                query: Some("istanbul".to_string()),
+                color: None,
+            })
+            .expect("search after trash");
+        assert!(active_after_trash.is_empty());
+
+        let restored = db.restore_from_trash(&note.id).expect("restore");
+        assert!(restored.deleted_at.is_none());
+
+        let hits_after_restore = db
+            .list_notes(ListNotesFilter {
+                view: NoteView::Active,
+                query: Some("ISTANBUL".to_string()),
+                color: None,
+            })
+            .expect("search after restore");
+        assert_eq!(hits_after_restore.len(), 1);
+    }
+
+    #[test]
+    fn locked_note_is_excluded_from_fts_index() {
+        let dir = tempdir().expect("tempdir");
+        let db = Database::open(dir.path()).expect("db open");
+
+        let note = db
+            .create_note(CreateNoteInput {
+                title: Some("Gizli PIN".to_string()),
+                content_text: Some("gizli kasa kodu".to_string()),
+                ..Default::default()
+            })
+            .expect("create");
+
+        db.with_conn(|conn| {
+            conn.execute("UPDATE notes SET is_locked = 1 WHERE id = ?1", params![note.id])?;
+            sync_fts_entry(conn, &note.id, "Gizli PIN", "gizli kasa kodu", true, None)?;
+            Ok(())
+        })
+        .expect("lock");
+
+        let hits = db
+            .list_notes(ListNotesFilter {
+                view: NoteView::Active,
+                query: Some("kasa".to_string()),
+                color: None,
+            })
+            .expect("search");
+        assert!(hits.is_empty());
+    }
+
+    #[test]
+    fn creates_valid_backup_file() {
+        let dir = tempdir().expect("tempdir");
+        let db = Database::open(dir.path()).expect("db open");
+        db.create_note(CreateNoteInput {
+            title: Some("Yedek testi".to_string()),
+            ..Default::default()
+        })
+        .expect("create");
+
+        let backup_path = db.create_backup("manual").expect("backup");
+        assert!(backup_path.exists());
+    }
+}

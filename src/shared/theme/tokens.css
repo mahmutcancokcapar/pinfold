@@ -1,0 +1,353 @@
+@import "tailwindcss";
+
+:root {
+  --hub-bg: #f6f4ef;
+  --hub-sidebar: #efece5;
+  --hub-surface: #fdfcf9;
+  --hub-surface-hover: #f5f2eb;
+  --hub-border: #e4dfd4;
+  --hub-border-strong: #d4cdc0;
+  --hub-ink: #24211c;
+  --hub-ink-muted: #6e675d;
+  --hub-ink-subtle: #999084;
+  --hub-accent: #b8742a;
+  --hub-accent-soft: #f5e6d3;
+  --hub-danger: #c2413b;
+  --hub-danger-soft: #fae4e3;
+  --shadow-card: 0 1px 2px rgba(36, 33, 28, 0.05), 0 6px 18px rgba(36, 33, 28, 0.04);
+  --shadow-card-hover: 0 4px 10px rgba(36, 33, 28, 0.07), 0 14px 28px rgba(36, 33, 28, 0.06);
+  --shadow-popover: 0 8px 24px rgba(36, 33, 28, 0.14), 0 2px 6px rgba(36, 33, 28, 0.08);
+  --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+}
+
+.dark {
+  --hub-bg: #171614;
+  --hub-sidebar: #1d1b18;
+  --hub-surface: #23211d;
+  --hub-surface-hover: #2b2823;
+  --hub-border: #332f29;
+  --hub-border-strong: #464139;
+  --hub-ink: #f1ede6;
+  --hub-ink-muted: #aba396;
+  --hub-ink-subtle: #787166;
+  --hub-accent: #e09f54;
+  --hub-accent-soft: #3a2d1e;
+  --hub-danger: #e26d67;
+  --hub-danger-soft: #3c2220;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 16px rgba(0, 0, 0, 0.22);
+  --shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.36), 0 16px 30px rgba(0, 0, 0, 0.28);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+[data-note-color='paper'] {
+  --note-bg: #fcfbf8;
+  --note-header: #f5f2ea;
+  --note-border: #e5e0d5;
+  --note-ink: #24211c;
+  --note-muted: #70695e;
+  --note-accent: #a66c2c;
+}
+
+[data-note-color='butter'] {
+  --note-bg: #fef7d6;
+  --note-header: #faecc0;
+  --note-border: #ebd89c;
+  --note-ink: #2c2414;
+  --note-muted: #786948;
+  --note-accent: #9c6a14;
+}
+
+[data-note-color='sage'] {
+  --note-bg: #e9f3ea;
+  --note-header: #dcebd9;
+  --note-border: #c5dcc7;
+  --note-ink: #1c291f;
+  --note-muted: #556b59;
+  --note-accent: #366f45;
+}
+
+[data-note-color='sky'] {
+  --note-bg: #eaf3fa;
+  --note-header: #dceaf5;
+  --note-border: #c2d8eb;
+  --note-ink: #1a2633;
+  --note-muted: #54697d;
+  --note-accent: #2c6596;
+}
+
+[data-note-color='blush'] {
+  --note-bg: #fbeceb;
+  --note-header: #f5dfdf;
+  --note-border: #e8c7c7;
+  --note-ink: #301d1e;
+  --note-muted: #7c5b5d;
+  --note-accent: #a3494e;
+}
+
+[data-note-color='lavender'] {
+  --note-bg: #f1ecfa;
+  --note-header: #e6def5;
+  --note-border: #d4c6eb;
+  --note-ink: #251d33;
+  --note-muted: #65597a;
+  --note-accent: #68499e;
+}
+
+[data-note-color='sand'] {
+  --note-bg: #f6efe7;
+  --note-header: #ede3d7;
+  --note-border: #dfd0bf;
+  --note-ink: #2b231b;
+  --note-muted: #726455;
+  --note-accent: #8f6035;
+}
+
+.dark [data-note-color='paper'] {
+  --note-bg: #252320;
+  --note-header: #2d2a26;
+  --note-border: #3b3731;
+  --note-ink: #f1ede6;
+  --note-muted: #a8a093;
+  --note-accent: #e0a563;
+}
+
+.dark [data-note-color='butter'] {
+  --note-bg: #2e291b;
+  --note-header: #38311f;
+  --note-border: #4d4329;
+  --note-ink: #f8f0d8;
+  --note-muted: #bfb28a;
+  --note-accent: #ecc25e;
+}
+
+.dark [data-note-color='sage'] {
+  --note-bg: #1f2a22;
+  --note-header: #253329;
+  --note-border: #334739;
+  --note-ink: #e4f0e6;
+  --note-muted: #99b29f;
+  --note-accent: #7ec491;
+}
+
+.dark [data-note-color='sky'] {
+  --note-bg: #1d2731;
+  --note-header: #23303d;
+  --note-border: #314354;
+  --note-ink: #e4eff8;
+  --note-muted: #98aec2;
+  --note-accent: #7cb6e6;
+}
+
+.dark [data-note-color='blush'] {
+  --note-bg: #302223;
+  --note-header: #3a292b;
+  --note-border: #4f383b;
+  --note-ink: #f7e6e7;
+  --note-muted: #c29da0;
+  --note-accent: #e69297;
+}
+
+.dark [data-note-color='lavender'] {
+  --note-bg: #262131;
+  --note-header: #2f283d;
+  --note-border: #423857;
+  --note-ink: #ede7f7;
+  --note-muted: #aea3c4;
+  --note-accent: #b79de6;
+}
+
+.dark [data-note-color='sand'] {
+  --note-bg: #2c251f;
+  --note-header: #362d25;
+  --note-border: #4a3e33;
+  --note-ink: #f4ebe1;
+  --note-muted: #b8a795;
+  --note-accent: #dca671;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 102, 0.25);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 102, 0.45);
+}
+
+.paper-surface {
+  background-image: radial-gradient(rgba(120, 105, 85, 0.045) 0.6px, transparent 0.6px);
+  background-size: 14px 14px;
+}
+
+.dark .paper-surface {
+  background-image: radial-gradient(rgba(255, 248, 235, 0.025) 0.6px, transparent 0.6px);
+  background-size: 14px 14px;
+}
+
+.pinfold-editor {
+  user-select: text;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--note-ink);
+}
+
+.pinfold-editor p {
+  margin: 0 0 0.45em;
+}
+
+.pinfold-editor p:last-child {
+  margin-bottom: 0;
+}
+
+.pinfold-editor h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0.25em 0 0.45em;
+  letter-spacing: -0.015em;
+}
+
+.pinfold-editor h2 {
+  font-size: 1.08rem;
+  font-weight: 650;
+  line-height: 1.35;
+  margin: 0.35em 0 0.4em;
+  letter-spacing: -0.01em;
+}
+
+.pinfold-editor h3 {
+  font-size: 0.96rem;
+  font-weight: 600;
+  margin: 0.3em 0 0.35em;
+}
+
+.pinfold-editor ul {
+  list-style-type: disc;
+  padding-left: 1.25em;
+  margin: 0.25em 0 0.55em;
+}
+
+.pinfold-editor ol {
+  list-style-type: decimal;
+  padding-left: 1.25em;
+  margin: 0.25em 0 0.55em;
+}
+
+.pinfold-editor li {
+  margin: 0.15em 0;
+}
+
+.pinfold-editor ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.25em 0 0.55em;
+}
+
+.pinfold-editor ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.22em 0;
+}
+
+.pinfold-editor ul[data-type='taskList'] li > label {
+  margin-top: 0.22rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.pinfold-editor ul[data-type='taskList'] li > label input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--note-accent);
+  cursor: pointer;
+}
+
+.pinfold-editor ul[data-type='taskList'] li[data-checked='true'] > div {
+  text-decoration: line-through;
+  opacity: 0.58;
+}
+
+.pinfold-editor blockquote {
+  border-left: 2.5px solid var(--note-accent);
+  padding-left: 0.75rem;
+  margin: 0.4em 0;
+  color: var(--note-muted);
+}
+
+.pinfold-editor code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: rgba(128, 120, 108, 0.14);
+  padding: 0.1em 0.32em;
+  border-radius: 4px;
+}
+
+.pinfold-editor pre {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: rgba(30, 27, 24, 0.08);
+  border: 1px solid var(--note-border);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  margin: 0.45em 0;
+  overflow-x: auto;
+}
+
+.dark .pinfold-editor pre {
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.pinfold-editor pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.pinfold-editor mark {
+  background: rgba(242, 200, 75, 0.45);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.dark .pinfold-editor mark {
+  background: rgba(236, 194, 94, 0.28);
+}
+
+.pinfold-editor a {
+  color: var(--note-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pinfold-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--note-muted);
+  opacity: 0.6;
+  pointer-events: none;
+  height: 0;
+}

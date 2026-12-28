@@ -1,0 +1,382 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use crate::db::Database;
+use crate::domain::error::{AppResult, PinfoldError};
+use crate::domain::models::{Note, UpdateWindowStateInput};
+
+pub const HUB_WINDOW_LABEL: &str = "hub";
+pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
+
+pub fn note_window_label(note_id: &str) -> String {
+    format!("note-{}", note_id)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Rect {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+fn intersects_visible_area(window: Rect, monitor: Rect) -> bool {
+    let overlap_x = (window.x + window.width).min(monitor.x + monitor.width) - window.x.max(monitor.x);
+    let overlap_y = (window.y + window.height).min(monitor.y + monitor.height) - window.y.max(monitor.y);
+    overlap_x >= 80 && overlap_y >= 48
+}
+
+fn clamp_position_to_monitors(
+    saved_x: Option<i32>,
+    saved_y: Option<i32>,
+    width: i32,
+    height: i32,
+    monitors: &[Rect],
+    cascade_index: usize,
+) -> (i32, i32) {
+    if let (Some(x), Some(y)) = (saved_x, saved_y) {
+        let candidate = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        if monitors.is_empty() || monitors.iter().any(|m| intersects_visible_area(candidate, *m)) {
+            return (x, y);
+        }
+    }
+
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1440,
+        height: 900,
+    });
+
+    let step = ((cascade_index % 8) as i32) * 32;
+    let base_x = primary.x + 96 + step;
+    let base_y = primary.y + 84 + step;
+    let max_x = (primary.x + primary.width - width).max(primary.x);
+    let max_y = (primary.y + primary.height - height).max(primary.y);
+
+    (base_x.clamp(primary.x, max_x), base_y.clamp(primary.y, max_y))
+}
+
+fn collect_monitor_rects(app: &AppHandle) -> Vec<Rect> {
+    let Ok(monitors) = app.available_monitors() else {
+        return Vec::new();
+    };
+
+    monitors
+        .into_iter()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let pos = m.position();
+            let size = m.size();
+            Rect {
+                x: (pos.x as f64 / scale).round() as i32,
+                y: (pos.y as f64 / scale).round() as i32,
+                width: (size.width as f64 / scale).round() as i32,
+                height: (size.height as f64 / scale).round() as i32,
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Default)]
+struct PendingGeometry {
+    x: Option<i32>,
+    y: Option<i32>,
+    width: Option<i32>,
+    height: Option<i32>,
+    revision: u64,
+}
+
+fn flush_pending_geometry(
+    app: &AppHandle,
+    note_id: &str,
+    pending: &Arc<Mutex<PendingGeometry>>,
+    expected_revision: Option<u64>,
+) {
+    let snapshot = {
+        let Ok(mut guard) = pending.lock() else {
+            return;
+        };
+        if let Some(rev) = expected_revision {
+            if guard.revision != rev {
+                return;
+            }
+        }
+        if guard.x.is_none() && guard.width.is_none() {
+            return;
+        }
+        let data = (guard.x, guard.y, guard.width, guard.height);
+        guard.x = None;
+        guard.y = None;
+        guard.width = None;
+        guard.height = None;
+        data
+    };
+
+    let db = app.state::<Database>();
+    let _ = db.update_window_state(UpdateWindowStateInput {
+        note_id: note_id.to_string(),
+        x: snapshot.0,
+        y: snapshot.1,
+        width: snapshot.2,
+        height: snapshot.3,
+        ..Default::default()
+    });
+}
+
+fn schedule_geometry_flush(
+    app: &AppHandle,
+    note_id: &str,
+    pending: &Arc<Mutex<PendingGeometry>>,
+    revision: u64,
+) {
+    let app_clone = app.clone();
+    let id_clone = note_id.to_string();
+    let pending_clone = Arc::clone(pending);
+
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(250));
+        flush_pending_geometry(&app_clone, &id_clone, &pending_clone, Some(revision));
+    });
+}
+
+pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) -> AppResult<()> {
+    let label = note_window_label(&note.id);
+
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        let _ = db.update_window_state(UpdateWindowStateInput {
+            note_id: note.id.clone(),
+            is_open: Some(true),
+            ..Default::default()
+        });
+        let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
+        return Ok(());
+    }
+
+    let open_count = app
+        .webview_windows()
+        .keys()
+        .filter(|k| k.starts_with("note-"))
+        .count();
+
+    let monitors = collect_monitor_rects(app);
+    let (safe_x, safe_y) = clamp_position_to_monitors(
+        note.window.x,
+        note.window.y,
+        note.window.width,
+        note.window.height,
+        &monitors,
+        open_count,
+    );
+
+    let title = if note.title.trim().is_empty() {
+        "Pinfold Not"
+    } else {
+        note.title.trim()
+    };
+
+    let url = WebviewUrl::App(format!("note.html?id={}", note.id).into());
+    let window = WebviewWindowBuilder::new(app, &label, url)
+        .title(title)
+        .inner_size(note.window.width as f64, note.window.height as f64)
+        .min_inner_size(260.0, 200.0)
+        .position(safe_x as f64, safe_y as f64)
+        .decorations(false)
+        .shadow(true)
+        .resizable(true)
+        .always_on_top(note.window.always_on_top)
+        .build()
+        .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    let _ = db.update_window_state(UpdateWindowStateInput {
+        note_id: note.id.clone(),
+        is_open: Some(true),
+        x: Some(safe_x),
+        y: Some(safe_y),
+        ..Default::default()
+    });
+
+    let app_handle = app.clone();
+    let note_id = note.id.clone();
+    let window_ref = window.clone();
+    let pending_geometry = Arc::new(Mutex::new(PendingGeometry::default()));
+
+    window.on_window_event(move |event| match event {
+        WindowEvent::Moved(pos) => {
+            if let Ok(scale) = window_ref.scale_factor() {
+                let x = (pos.x as f64 / scale).round() as i32;
+                let y = (pos.y as f64 / scale).round() as i32;
+                if let Ok(mut guard) = pending_geometry.lock() {
+                    guard.x = Some(x);
+                    guard.y = Some(y);
+                    guard.revision += 1;
+                    let rev = guard.revision;
+                    drop(guard);
+                    schedule_geometry_flush(&app_handle, &note_id, &pending_geometry, rev);
+                }
+            }
+        }
+        WindowEvent::Resized(size) => {
+            if size.width > 0 && size.height > 0 {
+                if let Ok(scale) = window_ref.scale_factor() {
+                    let width = (size.width as f64 / scale).round() as i32;
+                    let height = (size.height as f64 / scale).round() as i32;
+                    if let Ok(mut guard) = pending_geometry.lock() {
+                        guard.width = Some(width);
+                        guard.height = Some(height);
+                        guard.revision += 1;
+                        let rev = guard.revision;
+                        drop(guard);
+                        schedule_geometry_flush(&app_handle, &note_id, &pending_geometry, rev);
+                    }
+                }
+            }
+        }
+        WindowEvent::CloseRequested { .. } => {
+            flush_pending_geometry(&app_handle, &note_id, &pending_geometry, None);
+            let db = app_handle.state::<Database>();
+            let _ = db.update_window_state(UpdateWindowStateInput {
+                note_id: note_id.clone(),
+                is_open: Some(false),
+                ..Default::default()
+            });
+            let _ = app_handle.emit(EVENT_NOTES_CHANGED, &note_id);
+        }
+        _ => {}
+    });
+
+    let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
+    Ok(())
+}
+
+pub fn close_note_window(app: &AppHandle, db: &Database, note_id: &str) -> AppResult<()> {
+    let label = note_window_label(note_id);
+    if let Some(window) = app.get_webview_window(&label) {
+        let _ = window.close();
+    }
+    let _ = db.update_window_state(UpdateWindowStateInput {
+        note_id: note_id.to_string(),
+        is_open: Some(false),
+        ..Default::default()
+    });
+    let _ = app.emit(EVENT_NOTES_CHANGED, note_id);
+    Ok(())
+}
+
+pub fn set_note_always_on_top(
+    app: &AppHandle,
+    db: &Database,
+    note_id: &str,
+    always_on_top: bool,
+) -> AppResult<Note> {
+    let label = note_window_label(note_id);
+    if let Some(window) = app.get_webview_window(&label) {
+        window
+            .set_always_on_top(always_on_top)
+            .map_err(|e| PinfoldError::Window(e.to_string()))?;
+    }
+    let updated = db.update_window_state(UpdateWindowStateInput {
+        note_id: note_id.to_string(),
+        always_on_top: Some(always_on_top),
+        ..Default::default()
+    })?;
+    let _ = app.emit(EVENT_NOTES_CHANGED, note_id);
+    Ok(updated)
+}
+
+pub fn focus_hub_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(hub) = app.get_webview_window(HUB_WINDOW_LABEL) {
+        let _ = hub.unminimize();
+        let _ = hub.show();
+        let _ = hub.set_focus();
+    }
+    Ok(())
+}
+
+pub fn gather_note_windows(app: &AppHandle, db: &Database) -> AppResult<usize> {
+    let monitors = collect_monitor_rects(app);
+    let mut gathered = 0usize;
+
+    for (label, window) in app.webview_windows() {
+        let Some(note_id) = label.strip_prefix("note-") else {
+            continue;
+        };
+        let Ok(note) = db.get_note(note_id) else {
+            continue;
+        };
+        let (x, y) = clamp_position_to_monitors(
+            None,
+            None,
+            note.window.width,
+            note.window.height,
+            &monitors,
+            gathered,
+        );
+        let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = db.update_window_state(UpdateWindowStateInput {
+            note_id: note_id.to_string(),
+            x: Some(x),
+            y: Some(y),
+            ..Default::default()
+        });
+        gathered += 1;
+    }
+
+    Ok(gathered)
+}
+
+pub fn restore_open_notes(app: &AppHandle, db: &Database) {
+    let Ok(settings) = db.get_settings() else {
+        return;
+    };
+    if !settings.restore_open_notes {
+        return;
+    }
+    if let Ok(open_notes) = db.list_open_window_notes() {
+        for note in open_notes {
+            let _ = open_or_focus_note_window(app, db, &note);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_valid_position_inside_monitor() {
+        let monitors = vec![Rect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        }];
+        let pos = clamp_position_to_monitors(Some(400), Some(200), 340, 380, &monitors, 0);
+        assert_eq!(pos, (400, 200));
+    }
+
+    #[test]
+    fn pulls_offscreen_window_back_to_primary_monitor() {
+        let monitors = vec![Rect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        }];
+        let pos = clamp_position_to_monitors(Some(3200), Some(120), 340, 380, &monitors, 1);
+        assert!(pos.0 >= 0 && pos.0 <= 1920 - 340);
+        assert!(pos.1 >= 0 && pos.1 <= 1080 - 380);
+    }
+}
