@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ArrowElbowDownLeft, ArrowSquareOut, Sparkle, X } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
@@ -19,7 +20,13 @@ export function QuickCaptureApp() {
   }, [settings.defaultColor]);
 
   useEffect(() => {
-    textareaRef.current?.focus();
+    requestAnimationFrame(() => {
+      const win = getCurrentWindow();
+      void win.show().then(() => {
+        void win.setFocus();
+        textareaRef.current?.focus();
+      });
+    });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();

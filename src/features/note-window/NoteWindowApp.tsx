@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   Bell,
   BellRinging,
@@ -64,6 +65,7 @@ export function NoteWindowApp() {
 
   const saveTimerRef = useRef<number | null>(null);
   const idleLockTimerRef = useRef<number | null>(null);
+  const revealedRef = useRef(false);
   const dirtyRef = useRef(false);
   const latestDraftRef = useRef({
     title: '',
@@ -94,6 +96,15 @@ export function NoteWindowApp() {
       setEditorKey((k) => k + 1);
     }
   }, []);
+
+  useEffect(() => {
+    if ((!note && !loadError) || revealedRef.current) return;
+    revealedRef.current = true;
+    requestAnimationFrame(() => {
+      const win = getCurrentWindow();
+      void win.show().then(() => win.setFocus());
+    });
+  }, [note, loadError]);
 
   useEffect(() => {
     if (!noteId) {

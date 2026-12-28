@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   ArrowCounterClockwise,
   ArrowUpRight,
@@ -174,6 +175,7 @@ function renderAnnotation(
 export function ScreenshotOverlayApp() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const revealedRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<SelectionRect | null>(null);
@@ -259,6 +261,13 @@ export function ScreenshotOverlayApp() {
   useEffect(() => {
     if (ready) {
       redraw();
+      if (!revealedRef.current) {
+        revealedRef.current = true;
+        requestAnimationFrame(() => {
+          const win = getCurrentWindow();
+          void win.show().then(() => win.setFocus());
+        });
+      }
     }
   }, [ready, redraw]);
 

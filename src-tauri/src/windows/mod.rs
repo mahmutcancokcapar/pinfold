@@ -234,6 +234,7 @@ pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) ->
         .shadow(true)
         .resizable(!note.window.is_collapsed)
         .always_on_top(note.window.always_on_top)
+        .visible(false)
         .build()
         .map_err(|e| PinfoldError::Window(e.to_string()))?;
 
@@ -437,7 +438,7 @@ pub fn open_quick_capture_window(app: &AppHandle) -> AppResult<()> {
     let x = primary.x + (primary.width - width) / 2;
     let y = primary.y + 120;
 
-    let window = WebviewWindowBuilder::new(
+    let _window = WebviewWindowBuilder::new(
         app,
         QUICK_CAPTURE_LABEL,
         WebviewUrl::App("quick-capture.html".into()),
@@ -451,10 +452,10 @@ pub fn open_quick_capture_window(app: &AppHandle) -> AppResult<()> {
     .resizable(false)
     .always_on_top(true)
     .skip_taskbar(true)
+    .visible(false)
     .build()
     .map_err(|e| PinfoldError::Window(e.to_string()))?;
 
-    let _ = window.set_focus();
     Ok(())
 }
 
@@ -478,7 +479,7 @@ pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
         height: 1080,
     });
 
-    let window = WebviewWindowBuilder::new(
+    let _window = WebviewWindowBuilder::new(
         app,
         SCREENSHOT_OVERLAY_LABEL,
         WebviewUrl::App("screenshot-overlay.html".into()),
@@ -491,10 +492,10 @@ pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
     .always_on_top(true)
     .skip_taskbar(true)
     .shadow(false)
+    .visible(false)
     .build()
     .map_err(|e| PinfoldError::Window(e.to_string()))?;
 
-    let _ = window.set_focus();
     Ok(())
 }
 
