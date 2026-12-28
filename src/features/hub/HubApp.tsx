@@ -3,15 +3,15 @@ import { save } from '@tauri-apps/plugin-dialog';
 import {
   Archive,
   Hash,
-  LayoutGrid,
-  List,
-  LogOut,
+  ListBullets,
+  MagnifyingGlass,
+  NoteBlank,
   Plus,
-  Search,
-  StickyNote,
-  Trash2,
+  SignOut,
+  SquaresFour,
+  Trash,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import { HubTitlebar } from '@/features/hub/HubTitlebar';
@@ -35,10 +35,10 @@ import type {
   TagSummary,
 } from '@/shared/types/note';
 
-const VIEW_ITEMS: { id: NoteView; label: string; icon: typeof StickyNote }[] = [
-  { id: 'active', label: 'Tüm Notlar', icon: StickyNote },
+const VIEW_ITEMS: { id: NoteView; label: string; icon: typeof NoteBlank }[] = [
+  { id: 'active', label: 'Tüm Notlar', icon: NoteBlank },
   { id: 'archived', label: 'Arşiv', icon: Archive },
-  { id: 'trash', label: 'Çöp Kutusu', icon: Trash2 },
+  { id: 'trash', label: 'Çöp Kutusu', icon: Trash },
 ];
 
 function inferExportFormat(path: string): ExportFormat {
@@ -299,7 +299,7 @@ export function HubApp() {
               className="flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-all hover:brightness-105 active:scale-[0.99]"
               style={{ backgroundColor: 'var(--hub-accent)' }}
             >
-              <Plus size={16} strokeWidth={2.4} />
+              <Plus size={16} weight="bold" />
               <span>Yeni Not</span>
             </button>
 
@@ -319,7 +319,11 @@ export function HubApp() {
                       boxShadow: active ? 'var(--shadow-card)' : 'none',
                     }}
                   >
-                    <Icon size={15.5} style={{ color: active ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }} />
+                    <Icon
+                      size={16.5}
+                      weight={active ? 'duotone' : 'regular'}
+                      style={{ color: active ? 'var(--hub-accent)' : 'var(--hub-ink-subtle)' }}
+                    />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -426,7 +430,7 @@ export function HubApp() {
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
               style={{ color: 'var(--hub-ink-muted)' }}
             >
-              <LogOut size={14} />
+              <SignOut size={15} />
             </button>
           </div>
         </aside>
@@ -443,7 +447,7 @@ export function HubApp() {
                 borderColor: 'var(--hub-border)',
               }}
             >
-              <Search size={15} style={{ color: 'var(--hub-ink-subtle)' }} />
+              <MagnifyingGlass size={15.5} style={{ color: 'var(--hub-ink-subtle)' }} />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -497,7 +501,7 @@ export function HubApp() {
                     color: settings.hubLayout === 'grid' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
                   }}
                 >
-                  <LayoutGrid size={14} />
+                  <SquaresFour size={15} weight={settings.hubLayout === 'grid' ? 'duotone' : 'regular'} />
                 </button>
                 <button
                   type="button"
@@ -509,7 +513,7 @@ export function HubApp() {
                     color: settings.hubLayout === 'list' ? 'var(--hub-ink)' : 'var(--hub-ink-subtle)',
                   }}
                 >
-                  <List size={14} />
+                  <ListBullets size={15} weight={settings.hubLayout === 'list' ? 'duotone' : 'regular'} />
                 </button>
               </div>
             </div>
@@ -522,7 +526,7 @@ export function HubApp() {
                   className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
                   style={{ backgroundColor: 'var(--hub-sidebar)', color: 'var(--hub-accent)' }}
                 >
-                  <StickyNote size={22} />
+                  <NoteBlank size={24} weight="duotone" />
                 </div>
                 <p className="text-[14.5px] font-medium" style={{ color: 'var(--hub-ink)' }}>
                   {query || tagFilter

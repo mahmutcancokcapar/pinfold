@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowCounterClockwise,
   ArrowUpRight,
+  ArrowsOut,
   Check,
   Crop,
-  EyeOff,
+  EyeSlash,
   Highlighter,
-  Maximize2,
-  Pencil,
+  PencilSimple,
   Square,
-  Type,
-  Undo2,
+  TextT,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 
@@ -455,13 +455,13 @@ export function ScreenshotOverlayApp() {
     ? Math.min(Math.max(12, selection.x), Math.max(12, window.innerWidth - 650))
     : 16;
 
-  const toolButtons: { id: Tool; label: string; icon: typeof Pencil }[] = [
+  const toolButtons: { id: Tool; label: string; icon: typeof PencilSimple }[] = [
     { id: 'arrow', label: 'Ok', icon: ArrowUpRight },
     { id: 'rect', label: 'Dikdörtgen', icon: Square },
-    { id: 'pen', label: 'Kalem', icon: Pencil },
+    { id: 'pen', label: 'Kalem', icon: PencilSimple },
     { id: 'highlighter', label: 'Vurgulayıcı', icon: Highlighter },
-    { id: 'text', label: 'Metin', icon: Type },
-    { id: 'blur', label: 'Sansür / Bulanıklaştır', icon: EyeOff },
+    { id: 'text', label: 'Metin', icon: TextT },
+    { id: 'blur', label: 'Sansür / Bulanıklaştır', icon: EyeSlash },
   ];
 
   return (
@@ -491,7 +491,7 @@ export function ScreenshotOverlayApp() {
             onClick={handleSelectFullScreen}
             className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-300 transition-colors hover:bg-amber-500/30"
           >
-            <Maximize2 size={12.5} />
+            <ArrowsOut size={13.5} />
             <span>Tam Ekran</span>
           </button>
           <button
@@ -605,7 +605,7 @@ export function ScreenshotOverlayApp() {
             onClick={() => setAnnotations((prev) => prev.slice(0, -1))}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10 disabled:opacity-35"
           >
-            <Undo2 size={15} />
+            <ArrowCounterClockwise size={15.5} />
           </button>
 
           <button

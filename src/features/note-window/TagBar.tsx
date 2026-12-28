@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Hash, Plus, X } from 'lucide-react';
+import { Hash, Plus, X } from '@phosphor-icons/react';
 
 interface TagBarProps {
   tags: string[];

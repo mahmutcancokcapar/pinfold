@@ -1,15 +1,15 @@
 import {
   Archive,
-  ArchiveRestore,
-  CheckCircle2,
-  Download,
-  ExternalLink,
+  ArrowCounterClockwise,
+  ArrowSquareOut,
+  CheckCircle,
+  DownloadSimple,
   Hash,
   Lock,
-  Pin,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
+  PushPin,
+  Trash,
+  TrayArrowUp,
+} from '@phosphor-icons/react';
 
 import type { HubLayout, Note, NoteView } from '@/shared/types/note';
 
@@ -71,7 +71,7 @@ export function NoteCard({
           color: allTasksDone ? '#366f45' : 'var(--note-muted)',
         }}
       >
-        <CheckCircle2 size={10.5} />
+        <CheckCircle size={11.5} weight="duotone" />
         <span>
           {note.tasksCompleted}/{note.tasksTotal}
         </span>
@@ -92,7 +92,7 @@ export function NoteCard({
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
             style={{ color: 'var(--note-muted)' }}
           >
-            <ExternalLink size={13.5} />
+            <ArrowSquareOut size={14.5} />
           </button>
           {!note.isLocked && (
             <button
@@ -102,7 +102,7 @@ export function NoteCard({
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
               style={{ color: 'var(--note-muted)' }}
             >
-              <Download size={13.5} />
+              <DownloadSimple size={14.5} />
             </button>
           )}
           <button
@@ -112,7 +112,7 @@ export function NoteCard({
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
             style={{ color: note.isPinned ? 'var(--note-accent)' : 'var(--note-muted)' }}
           >
-            <Pin size={13.5} className={note.isPinned ? 'rotate-45' : ''} />
+            <PushPin size={14.5} weight={note.isPinned ? 'fill' : 'regular'} />
           </button>
           {isArchived ? (
             <button
@@ -122,7 +122,7 @@ export function NoteCard({
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
               style={{ color: 'var(--note-muted)' }}
             >
-              <ArchiveRestore size={13.5} />
+              <TrayArrowUp size={14.5} />
             </button>
           ) : (
             <button
@@ -132,7 +132,7 @@ export function NoteCard({
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
               style={{ color: 'var(--note-muted)' }}
             >
-              <Archive size={13.5} />
+              <Archive size={14.5} />
             </button>
           )}
           <button
@@ -142,7 +142,7 @@ export function NoteCard({
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
             style={{ color: 'var(--note-muted)' }}
           >
-            <Trash2 size={13.5} />
+            <Trash size={14.5} />
           </button>
         </>
       )}
@@ -156,7 +156,7 @@ export function NoteCard({
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/8 dark:hover:bg-white/12"
             style={{ color: 'var(--note-accent)' }}
           >
-            <RotateCcw size={13.5} />
+            <ArrowCounterClockwise size={14.5} />
           </button>
           <button
             type="button"
@@ -165,7 +165,7 @@ export function NoteCard({
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
             style={{ color: 'var(--note-muted)' }}
           >
-            <Trash2 size={13.5} />
+            <Trash size={14.5} />
           </button>
         </>
       )}
@@ -189,7 +189,7 @@ export function NoteCard({
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            {note.isPinned && <Pin size={12} className="shrink-0 rotate-45" style={{ color: 'var(--note-accent)' }} />}
+            {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14px] font-semibold tracking-tight">{titleText}</h3>
             {taskBadge}
             {note.window.isOpen && !isTrash && (
@@ -235,7 +235,7 @@ export function NoteCard({
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             {note.isLocked && <Lock size={12.5} className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
-            {note.isPinned && <Pin size={12} className="shrink-0 rotate-45" style={{ color: 'var(--note-accent)' }} />}
+            {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             <h3 className="truncate text-[14.5px] font-semibold tracking-tight">{titleText}</h3>
           </div>
           <div className="flex shrink-0 items-center gap-1">

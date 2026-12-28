@@ -1,5 +1,15 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { BellRing, Camera, Keyboard, Layers, Minus, Settings, Sparkles, Square, X } from 'lucide-react';
+import {
+  BellRinging,
+  Camera,
+  GearSix,
+  Keyboard,
+  Minus,
+  Sparkle,
+  Square,
+  Stack,
+  X,
+} from '@phosphor-icons/react';
 
 import pinfoldLogo from '@/assets/pinfold-logo.png';
 
@@ -61,7 +71,7 @@ export function HubTitlebar({
               color: 'var(--hub-accent)',
             }}
           >
-            <BellRing size={13.5} />
+            <BellRinging size={14.5} weight="duotone" />
             <span>{missedCount}</span>
           </button>
         )}
@@ -73,7 +83,7 @@ export function HubTitlebar({
           className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          <Sparkles size={13.5} style={{ color: 'var(--hub-accent)' }} />
+          <Sparkle size={14.5} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
           <span className="hidden md:inline">Hızlı Not</span>
         </button>
 
@@ -84,7 +94,7 @@ export function HubTitlebar({
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          <Camera size={14} />
+          <Camera size={15} />
         </button>
 
         <button
@@ -94,7 +104,7 @@ export function HubTitlebar({
           className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          <Layers size={14} />
+          <Stack size={15} />
           <span className="hidden sm:inline">Pencereleri Topla</span>
         </button>
 
@@ -105,7 +115,7 @@ export function HubTitlebar({
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          <Keyboard size={14.5} />
+          <Keyboard size={15.5} />
         </button>
 
         <button
@@ -115,7 +125,7 @@ export function HubTitlebar({
           className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          <Settings size={15} />
+          <GearSix size={15.5} />
         </button>
 
         <div className="mx-1 h-4 w-px" style={{ backgroundColor: 'var(--hub-border-strong)' }} />

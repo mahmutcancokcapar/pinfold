@@ -1,4 +1,4 @@
-import { Keyboard, X } from 'lucide-react';
+import { Keyboard, X } from '@phosphor-icons/react';
 
 interface ShortcutsModalProps {
   quickCaptureShortcut: string;

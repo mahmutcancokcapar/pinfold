@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Bell, SpeakerHigh, SpeakerSlash, Trash } from '@phosphor-icons/react';
 
 import type { NoteReminder } from '@/shared/types/note';
 
@@ -74,7 +74,7 @@ export function ReminderPopover({
           className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{ color: 'var(--hub-ink-muted)' }}
         >
-          {soundEnabled ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />}
+          {soundEnabled ? <SpeakerHigh size={14.5} /> : <SpeakerSlash size={14.5} />}
         </button>
       </div>
 
@@ -133,7 +133,7 @@ export function ReminderPopover({
               className="flex h-7 w-7 items-center justify-center rounded-lg"
               style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
             >
-              <Trash2 size={13} />
+              <Trash size={14} />
             </button>
           )}
         </div>

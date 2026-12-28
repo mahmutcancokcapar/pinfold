@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { History, RotateCcw, X } from 'lucide-react';
+import { ArrowCounterClockwise, ClockCounterClockwise, X } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import type { NoteRevision } from '@/shared/types/note';
@@ -80,7 +80,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
         style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-sidebar)' }}
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold">
-          <History size={13.5} style={{ color: 'var(--hub-accent)' }} />
+          <ClockCounterClockwise size={14.5} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
           <span>Sürüm Geçmişi</span>
         </div>
         <button
@@ -99,7 +99,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
         </div>
       ) : revisions.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-          <History size={20} style={{ color: 'var(--hub-ink-subtle)' }} />
+          <ClockCounterClockwise size={22} weight="duotone" style={{ color: 'var(--hub-ink-subtle)' }} />
           <p className="mt-2 text-xs font-medium">Henüz kayıtlı eski sürüm yok</p>
           <p className="mt-1 text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
             Notu düzenledikçe belirli aralıklarla ve büyük silmelerden önce otomatik sürüm saklanır.
@@ -150,7 +150,7 @@ export function RevisionDrawer({ noteId, onRestore, onClose }: RevisionDrawerPro
                 className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--hub-accent)' }}
               >
-                <RotateCcw size={13} />
+                <ArrowCounterClockwise size={14} />
                 <span>{restoring ? 'Geri yükleniyor…' : 'Bu Sürümü Geri Yükle'}</span>
               </button>
             </div>

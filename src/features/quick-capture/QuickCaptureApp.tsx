@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CornerDownLeft, ExternalLink, Sparkles, X } from 'lucide-react';
+import { ArrowElbowDownLeft, ArrowSquareOut, Sparkle, X } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
@@ -72,7 +72,7 @@ export function QuickCaptureApp() {
         }}
       >
         <div data-tauri-drag-region className="flex items-center gap-1.5 text-xs font-semibold">
-          <Sparkles size={13.5} style={{ color: 'var(--note-accent)' }} />
+          <Sparkle size={14.5} weight="duotone" style={{ color: 'var(--note-accent)' }} />
           <span>Hızlı Not</span>
         </div>
 
@@ -129,7 +129,7 @@ export function QuickCaptureApp() {
             onChange={(e) => setOpenWindow(e.target.checked)}
             className="h-3.5 w-3.5 accent-[var(--note-accent)]"
           />
-          <ExternalLink size={12} />
+          <ArrowSquareOut size={13} />
           <span>Pencere olarak aç</span>
         </label>
 
@@ -141,7 +141,7 @@ export function QuickCaptureApp() {
           style={{ backgroundColor: 'var(--note-accent)' }}
         >
           <span>Kaydet</span>
-          <CornerDownLeft size={12} />
+          <ArrowElbowDownLeft size={13} />
         </button>
       </footer>
     </div>

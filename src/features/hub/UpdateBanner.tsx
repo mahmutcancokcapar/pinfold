@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
-import { Download, X } from 'lucide-react';
+import { DownloadSimple, X } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 
@@ -73,7 +73,7 @@ export function UpdateBanner({ enabled }: UpdateBannerProps) {
       }}
     >
       <div className="flex items-center gap-2">
-        <Download size={14} style={{ color: 'var(--hub-accent)' }} />
+        <DownloadSimple size={15} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
         <span className="font-medium">
           {errorMessage ?? `Yeni Pinfold sürümü hazır: v${availableUpdate.version}`}
         </span>

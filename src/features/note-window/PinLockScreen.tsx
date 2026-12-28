@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock } from '@phosphor-icons/react';
 
 interface PinLockScreenProps {
   onVerify: (pin: string) => Promise<boolean>;
@@ -32,7 +32,7 @@ export function PinLockScreen({ onVerify }: PinLockScreenProps) {
         className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl"
         style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
       >
-        <Lock size={20} />
+        <Lock size={22} weight="duotone" />
       </div>
       <h2 className="text-sm font-semibold">Bu not kilitli</h2>
       <p className="mt-1 text-xs" style={{ color: 'var(--note-muted)' }}>

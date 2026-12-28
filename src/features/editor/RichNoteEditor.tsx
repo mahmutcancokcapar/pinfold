@@ -10,15 +10,15 @@ import Underline from '@tiptap/extension-underline';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
-  Bold,
-  CheckCircle2,
+  CheckCircle,
   CheckSquare,
   Code,
   Highlighter,
-  Italic,
-  List,
-  Underline as UnderlineIcon,
-} from 'lucide-react';
+  ListBullets,
+  TextB,
+  TextItalic,
+  TextUnderline,
+} from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 
@@ -174,19 +174,19 @@ export function RichNoteEditor({
   const tools = [
     {
       label: 'Kalın (Ctrl+B)',
-      icon: Bold,
+      icon: TextB,
       active: editor.isActive('bold'),
       run: () => editor.chain().focus().toggleBold().run(),
     },
     {
       label: 'İtalik (Ctrl+I)',
-      icon: Italic,
+      icon: TextItalic,
       active: editor.isActive('italic'),
       run: () => editor.chain().focus().toggleItalic().run(),
     },
     {
       label: 'Altı Çizili (Ctrl+U)',
-      icon: UnderlineIcon,
+      icon: TextUnderline,
       active: editor.isActive('underline'),
       run: () => editor.chain().focus().toggleUnderline().run(),
     },
@@ -198,7 +198,7 @@ export function RichNoteEditor({
     },
     {
       label: 'Madde İşaretli Liste',
-      icon: List,
+      icon: ListBullets,
       active: editor.isActive('bulletList'),
       run: () => editor.chain().focus().toggleBulletList().run(),
     },
@@ -245,7 +245,7 @@ export function RichNoteEditor({
                   color: tool.active ? 'var(--note-accent)' : 'var(--note-muted)',
                 }}
               >
-                <Icon size={14} strokeWidth={2} />
+                <Icon size={15} weight={tool.active ? 'bold' : 'regular'} />
               </button>
             );
           })}
@@ -260,7 +260,7 @@ export function RichNoteEditor({
               color: allDone ? '#366f45' : 'var(--note-muted)',
             }}
           >
-            <CheckCircle2 size={11.5} />
+            <CheckCircle size={12.5} weight="duotone" />
             <span>
               {tasksCompleted}/{tasksTotal}
             </span>

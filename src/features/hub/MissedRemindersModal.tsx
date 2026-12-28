@@ -1,4 +1,4 @@
-import { BellRing, Check, Clock, ExternalLink, X } from 'lucide-react';
+import { ArrowSquareOut, BellRinging, Check, Clock, X } from '@phosphor-icons/react';
 
 import type { ReminderWithNote } from '@/shared/types/note';
 
@@ -46,7 +46,7 @@ export function MissedRemindersModal({
           style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-sidebar)' }}
         >
           <div className="flex items-center gap-2">
-            <BellRing size={16} style={{ color: 'var(--hub-accent)' }} />
+            <BellRinging size={17} weight="duotone" style={{ color: 'var(--hub-accent)' }} />
             <h2 className="text-sm font-semibold">Kaçırılan Hatırlatıcılar ({items.length})</h2>
           </div>
           <button
@@ -89,7 +89,7 @@ export function MissedRemindersModal({
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium hover:bg-black/8 dark:hover:bg-white/12"
                   style={{ color: 'var(--note-accent)' }}
                 >
-                  <ExternalLink size={12} />
+                  <ArrowSquareOut size={13} />
                   <span>Notu Aç</span>
                 </button>
               </div>

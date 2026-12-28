@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
-  BellRing,
+  BellRinging,
+  CaretDown,
+  CaretUp,
   Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Droplets,
-  FileCode2,
-  History,
-  LayoutGrid,
+  CheckCircle,
+  ClockCounterClockwise,
+  DropHalfBottom,
+  FileCode,
   Lock,
   LockOpen,
   Palette,
-  Pin,
   Plus,
-  Type,
+  PushPin,
+  SquaresFour,
+  TextT,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 
 import { PlainNoteEditor } from '@/features/editor/PlainNoteEditor';
 import { RichNoteEditor, type RichEditorPayload } from '@/features/editor/RichNoteEditor';
@@ -469,7 +469,7 @@ export function NoteWindowApp() {
                   color: note.window.opacity < 0.99 ? 'var(--note-accent)' : 'var(--note-muted)',
                 }}
               >
-                <Droplets size={14} />
+                <DropHalfBottom size={15} weight={note.window.opacity < 0.99 ? 'duotone' : 'regular'} />
               </button>
               <button
                 type="button"
@@ -480,7 +480,7 @@ export function NoteWindowApp() {
                   color: activeReminder ? 'var(--note-accent)' : 'var(--note-muted)',
                 }}
               >
-                {isReminderFiring ? <BellRing size={14} /> : <Bell size={14} />}
+                {isReminderFiring ? <BellRinging size={15} weight="duotone" /> : <Bell size={15} weight={activeReminder ? 'fill' : 'regular'} />}
               </button>
               {!isContentHidden && (
                 <button
@@ -494,7 +494,7 @@ export function NoteWindowApp() {
                   className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ color: 'var(--note-muted)' }}
                 >
-                  <History size={14} />
+                  <ClockCounterClockwise size={15} />
                 </button>
               )}
             </>
@@ -516,7 +516,7 @@ export function NoteWindowApp() {
                   className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{ backgroundColor: 'rgba(128, 120, 108, 0.16)', color: 'var(--note-accent)' }}
                 >
-                  <CheckCircle2 size={10} />
+                  <CheckCircle size={11} weight="duotone" />
                   {tasksCompleted}/{tasksTotal}
                 </span>
               )}
@@ -541,7 +541,7 @@ export function NoteWindowApp() {
               className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               style={{ color: 'var(--note-muted)' }}
             >
-              {editorMode === 'rich' ? <Type size={13} /> : <FileCode2 size={13} />}
+              {editorMode === 'rich' ? <TextT size={14} /> : <FileCode size={14} />}
             </button>
           )}
 
@@ -553,7 +553,7 @@ export function NoteWindowApp() {
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               style={{ color: note.isLocked ? 'var(--note-accent)' : 'var(--note-muted)' }}
             >
-              {note.isLocked ? <Lock size={13.5} /> : <LockOpen size={13.5} />}
+              {note.isLocked ? <Lock size={14.5} weight="fill" /> : <LockOpen size={14.5} />}
             </button>
           )}
 
@@ -564,7 +564,7 @@ export function NoteWindowApp() {
             className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
             style={{ color: 'var(--note-muted)' }}
           >
-            {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+            {isCollapsed ? <CaretDown size={15} /> : <CaretUp size={15} />}
           </button>
 
           <button
@@ -577,7 +577,7 @@ export function NoteWindowApp() {
               backgroundColor: isAlwaysOnTop ? 'rgba(128, 120, 108, 0.16)' : 'transparent',
             }}
           >
-            <Pin size={14} className={isAlwaysOnTop ? 'rotate-45 transition-transform' : 'transition-transform'} />
+            <PushPin size={14.5} weight={isAlwaysOnTop ? 'fill' : 'regular'} />
           </button>
 
           {!isCollapsed && (
@@ -588,7 +588,7 @@ export function NoteWindowApp() {
               className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               style={{ color: 'var(--note-muted)' }}
             >
-              <LayoutGrid size={14} />
+              <SquaresFour size={15} />
             </button>
           )}
 
@@ -665,7 +665,7 @@ export function NoteWindowApp() {
               }}
             >
               <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--note-accent)' }}>
-                <BellRing size={13} />
+                <BellRinging size={14} weight="duotone" />
                 <span>Hatırlatma zamanı</span>
               </span>
               <div className="flex items-center gap-1">

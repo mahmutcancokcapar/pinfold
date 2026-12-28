@@ -2,7 +2,18 @@ import { useState, type KeyboardEvent } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
-import { ArchiveRestore, Camera, Download, Keyboard, Lock, LogOut, RefreshCw, Trash2, User, X } from 'lucide-react';
+import {
+  ArrowsClockwise,
+  Camera,
+  DownloadSimple,
+  Keyboard,
+  Lock,
+  SignOut,
+  Trash,
+  UploadSimple,
+  User,
+  X,
+} from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
@@ -310,7 +321,7 @@ export function SettingsDrawer({
                 className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium hover:opacity-90"
                 style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
               >
-                <LogOut size={12.5} />
+                <SignOut size={13.5} />
                 <span>Çıkış Yap</span>
               </button>
             </div>
@@ -339,7 +350,7 @@ export function SettingsDrawer({
                   className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium"
                   style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
                 >
-                  <Trash2 size={12} />
+                  <Trash size={13} />
                   <span>Hesabı Kalıcı Sil</span>
                 </button>
               </div>
@@ -789,7 +800,7 @@ export function SettingsDrawer({
                   color: 'var(--hub-ink)',
                 }}
               >
-                <Download size={13.5} />
+                <DownloadSimple size={14.5} />
                 <span>Yedek Al</span>
               </button>
               <button
@@ -802,7 +813,7 @@ export function SettingsDrawer({
                   color: 'var(--hub-ink)',
                 }}
               >
-                <ArchiveRestore size={13.5} />
+                <UploadSimple size={14.5} />
                 <span>Geri Yükle</span>
               </button>
             </div>
@@ -825,7 +836,7 @@ export function SettingsDrawer({
                 color: 'var(--hub-ink)',
               }}
             >
-              <RefreshCw size={13.5} className={checking ? 'animate-spin' : ''} />
+              <ArrowsClockwise size={14.5} className={checking ? 'animate-spin' : ''} />
               <span>{checking ? 'Kontrol ediliyor…' : 'Güncellemeleri Kontrol Et'}</span>
             </button>
             {updateMessage && (
