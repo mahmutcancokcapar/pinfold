@@ -98,6 +98,18 @@ export interface UpsertReminderInput {
   soundEnabled?: boolean;
 }
 
+export interface Account {
+  id: string;
+  username: string;
+  displayName: string;
+  createdAt: string;
+}
+
+export interface AuthResult {
+  account: Account;
+  recoveryCode: string | null;
+}
+
 export interface PinSetupResult {
   recoveryCode: string;
 }

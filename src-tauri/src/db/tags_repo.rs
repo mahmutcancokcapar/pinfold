@@ -1,7 +1,7 @@
 use rusqlite::{params, OptionalExtension};
 use uuid::Uuid;
 
-use crate::db::notes_repo::fetch_note_by_id;
+use crate::db::notes_repo::fetch_note_by_id_with_key;
 use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{Note, TagSummary};
@@ -46,8 +46,9 @@ impl Database {
 
     pub fn add_tag_to_note(&self, note_id: &str, raw_tag: &str) -> AppResult<Note> {
         let name = normalize_tag_name(raw_tag)?;
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let _ = fetch_note_by_id(conn, note_id)?;
+            let _ = fetch_note_by_id_with_key(conn, note_id, key.as_ref())?;
             let tx = conn.transaction()?;
             let existing_id: Option<String> = tx
                 .query_row(
@@ -74,12 +75,13 @@ impl Database {
                 params![note_id, tag_id],
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, note_id)
+            fetch_note_by_id_with_key(conn, note_id, key.as_ref())
         })
     }
 
     pub fn remove_tag_from_note(&self, note_id: &str, raw_tag: &str) -> AppResult<Note> {
         let name = raw_tag.trim();
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
             let tx = conn.transaction()?;
             tx.execute(
@@ -94,7 +96,7 @@ impl Database {
                 [],
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, note_id)
+            fetch_note_by_id_with_key(conn, note_id, key.as_ref())
         })
     }
 }

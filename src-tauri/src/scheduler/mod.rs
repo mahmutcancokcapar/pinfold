@@ -4,22 +4,26 @@ use chrono::{Duration, Utc};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
-use crate::db::Database;
+use crate::session::SessionManager;
 use crate::windows;
 
 pub const EVENT_REMINDER_FIRED: &str = "pinfold:reminder-fired";
 pub const EVENT_MISSED_REMINDERS: &str = "pinfold:missed-reminders";
 
-pub fn start_reminder_scheduler(app: AppHandle) {
+pub fn check_missed_for_active_session(app: &AppHandle) {
+    let Ok(db) = app.state::<SessionManager>().active_db() else {
+        return;
+    };
     let now_iso = Utc::now().to_rfc3339();
-    {
-        let db = app.state::<Database>();
-        if let Ok(missed) = db.mark_overdue_as_missed(&now_iso) {
-            if !missed.is_empty() {
-                let _ = app.emit(EVENT_MISSED_REMINDERS, &missed);
-            }
+    if let Ok(missed) = db.mark_overdue_as_missed(&now_iso) {
+        if !missed.is_empty() {
+            let _ = app.emit(EVENT_MISSED_REMINDERS, &missed);
         }
     }
+}
+
+pub fn start_reminder_scheduler(app: AppHandle) {
+    check_missed_for_active_session(&app);
 
     std::thread::spawn(move || {
         let mut last_tick = Utc::now();
@@ -31,7 +35,9 @@ pub fn start_reminder_scheduler(app: AppHandle) {
             last_tick = now;
             let now_iso = now.to_rfc3339();
 
-            let db = app.state::<Database>();
+            let Ok(db) = app.state::<SessionManager>().active_db() else {
+                continue;
+            };
 
             if elapsed > Duration::seconds(90) {
                 if let Ok(missed) = db.mark_overdue_as_missed(&now_iso) {

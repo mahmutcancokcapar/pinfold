@@ -2,16 +2,18 @@ import { useState, type KeyboardEvent } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
-import { ArchiveRestore, Download, Keyboard, Lock, RefreshCw, X } from 'lucide-react';
+import { ArchiveRestore, Download, Keyboard, Lock, LogOut, RefreshCw, Trash2, User, X } from 'lucide-react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
-import type { AppSettings, NoteColor, ThemeMode } from '@/shared/types/note';
+import type { Account, AppSettings, NoteColor, ThemeMode } from '@/shared/types/note';
 
 interface SettingsDrawerProps {
+  account: Account;
   settings: AppSettings;
   onUpdate: (patch: Partial<AppSettings>) => Promise<void>;
   onSettingsReplaced: (next: AppSettings) => void;
+  onLogout: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -51,11 +53,19 @@ function formatShortcutEvent(event: KeyboardEvent<HTMLButtonElement>): string | 
 }
 
 export function SettingsDrawer({
+  account,
   settings,
   onUpdate,
   onSettingsReplaced,
+  onLogout,
   onClose,
 }: SettingsDrawerProps) {
+  const [accountAction, setAccountAction] = useState<'idle' | 'password' | 'delete'>('idle');
+  const [accountCurrentPass, setAccountCurrentPass] = useState('');
+  const [accountNewPass, setAccountNewPass] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [accountFeedback, setAccountFeedback] = useState<string | null>(null);
   const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<'idle' | 'setup' | 'change' | 'recover'>('idle');
@@ -89,6 +99,32 @@ export function SettingsDrawer({
       setShortcutFeedback(`Kısayol güncellendi: ${combo}`);
     } catch (err: unknown) {
       setShortcutFeedback(`${String(err)} Başka bir tuş birleşimi seçebilirsin.`);
+    }
+  };
+
+  const handleChangeAccountPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAccountFeedback(null);
+    try {
+      await pinfoldApi.changeAccountPassword(accountCurrentPass, accountNewPass);
+      setAccountCurrentPass('');
+      setAccountNewPass('');
+      setAccountAction('idle');
+      setAccountFeedback('Hesap şifresi güncellendi.');
+    } catch (err: unknown) {
+      setAccountFeedback(String(err));
+    }
+  };
+
+  const handleDeleteAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!deleteConfirmed) return;
+    setAccountFeedback(null);
+    try {
+      await pinfoldApi.deleteCurrentAccount(deletePassword);
+      onClose();
+    } catch (err: unknown) {
+      setAccountFeedback(String(err));
     }
   };
 
@@ -203,6 +239,158 @@ export function SettingsDrawer({
         </div>
 
         <div className="mt-5 flex flex-1 flex-col gap-6 overflow-y-auto pr-1">
+          <section className="flex flex-col gap-2.5 border-b pb-4" style={{ borderColor: 'var(--hub-border)' }}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold"
+                  style={{ backgroundColor: 'var(--hub-accent-soft)', color: 'var(--hub-accent)' }}
+                >
+                  <User size={15} />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold">{account.displayName}</div>
+                  <div className="text-[11px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                    @{account.username}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium hover:opacity-90"
+                style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+              >
+                <LogOut size={12.5} />
+                <span>Çıkış Yap</span>
+              </button>
+            </div>
+
+            {accountAction === 'idle' && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountAction('password');
+                    setAccountFeedback(null);
+                  }}
+                  className="rounded-lg border px-2.5 py-1 text-[11.5px] font-medium"
+                  style={{ borderColor: 'var(--hub-border-strong)', backgroundColor: 'var(--hub-sidebar)' }}
+                >
+                  Şifre Değiştir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountAction('delete');
+                    setDeletePassword('');
+                    setDeleteConfirmed(false);
+                    setAccountFeedback(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium"
+                  style={{ backgroundColor: 'var(--hub-danger-soft)', color: 'var(--hub-danger)' }}
+                >
+                  <Trash2 size={12} />
+                  <span>Hesabı Kalıcı Sil</span>
+                </button>
+              </div>
+            )}
+
+            {accountAction === 'password' && (
+              <form onSubmit={(e) => void handleChangeAccountPassword(e)} className="flex flex-col gap-2">
+                <input
+                  type="password"
+                  required
+                  value={accountCurrentPass}
+                  onChange={(e) => setAccountCurrentPass(e.target.value)}
+                  placeholder="Mevcut şifre"
+                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  style={{ borderColor: 'var(--hub-border-strong)' }}
+                />
+                <input
+                  type="password"
+                  required
+                  value={accountNewPass}
+                  onChange={(e) => setAccountNewPass(e.target.value)}
+                  placeholder="Yeni şifre (en az 6 karakter)"
+                  className="rounded-lg border bg-transparent px-2.5 py-1.5 text-xs outline-none select-text"
+                  style={{ borderColor: 'var(--hub-border-strong)' }}
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                    style={{ backgroundColor: 'var(--hub-accent)' }}
+                  >
+                    Güncelle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountAction('idle')}
+                    className="rounded-lg px-2 py-1.5 text-xs"
+                    style={{ color: 'var(--hub-ink-muted)' }}
+                  >
+                    İptal
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {accountAction === 'delete' && (
+              <form
+                onSubmit={(e) => void handleDeleteAccount(e)}
+                className="flex flex-col gap-2 rounded-xl border p-3"
+                style={{ borderColor: 'var(--hub-danger)', backgroundColor: 'var(--hub-danger-soft)' }}
+              >
+                <p className="text-[11.5px] font-medium" style={{ color: 'var(--hub-danger)' }}>
+                  Bu işlem profil klasörünü, tüm şifreli notlarını, eklerini ve yedeklerini kalıcı olarak siler.
+                </p>
+                <input
+                  type="password"
+                  required
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Onaylamak için şifreni gir"
+                  className="rounded-lg border bg-white/70 px-2.5 py-1.5 text-xs outline-none select-text dark:bg-black/30"
+                  style={{ borderColor: 'var(--hub-danger)', color: 'var(--hub-ink)' }}
+                />
+                <label className="flex cursor-pointer items-start gap-2 text-[11px]" style={{ color: 'var(--hub-ink)' }}>
+                  <input
+                    type="checkbox"
+                    checked={deleteConfirmed}
+                    onChange={(e) => setDeleteConfirmed(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 accent-[var(--hub-danger)]"
+                  />
+                  <span>Hesabımın ve tüm verilerimin geri döndürülemez biçimde silineceğini onaylıyorum.</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={!deleteConfirmed || !deletePassword}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                    style={{ backgroundColor: 'var(--hub-danger)' }}
+                  >
+                    Kalıcı Olarak Sil
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountAction('idle')}
+                    className="rounded-lg px-2 py-1.5 text-xs"
+                    style={{ color: 'var(--hub-ink)' }}
+                  >
+                    İptal
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {accountFeedback && (
+              <p className="text-[11.5px]" style={{ color: 'var(--hub-ink-muted)' }}>
+                {accountFeedback}
+              </p>
+            )}
+          </section>
+
           <section>
             <label className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--hub-ink-muted)' }}>
               Tema

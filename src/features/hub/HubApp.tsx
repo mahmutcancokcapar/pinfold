@@ -5,14 +5,15 @@ import {
   Hash,
   LayoutGrid,
   List,
+  LogOut,
   Plus,
   Search,
-  ShieldCheck,
   StickyNote,
   Trash2,
   X,
 } from 'lucide-react';
 
+import { AuthScreen } from '@/features/auth/AuthScreen';
 import { HubTitlebar } from '@/features/hub/HubTitlebar';
 import { MissedRemindersModal } from '@/features/hub/MissedRemindersModal';
 import { NoteCard } from '@/features/hub/NoteCard';
@@ -22,6 +23,7 @@ import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import { applyThemeMode, NOTE_PALETTE } from '@/shared/theme/palette';
 import type {
+  Account,
   AppSettings,
   ExportFormat,
   HubLayout,
@@ -47,6 +49,8 @@ function inferExportFormat(path: string): ExportFormat {
 
 export function HubApp() {
   const { settings, setSettings } = useAppSettings();
+  const [account, setAccount] = useState<Account | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState<NoteView>('active');
   const [query, setQuery] = useState('');
   const [colorFilter, setColorFilter] = useState<NoteColor | null>(null);
@@ -60,7 +64,38 @@ export function HubApp() {
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    pinfoldApi
+      .getCurrentAccount()
+      .then((acc) => {
+        if (!active) return;
+        setAccount(acc);
+      })
+      .finally(() => {
+        if (active) setAuthChecked(true);
+      });
+
+    const unlistenAuth = pinfoldApi.onAuthChanged((nextAccount) => {
+      if (!active) return;
+      setAccount(nextAccount);
+      if (!nextAccount) {
+        setNotes([]);
+        setTags([]);
+        setMissedReminders([]);
+        setMissedModalOpen(false);
+        setSettingsOpen(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      void unlistenAuth.then((fn) => fn());
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
+    if (!account) return;
     try {
       const [items, tagList] = await Promise.all([
         pinfoldApi.listNotes({
@@ -76,16 +111,18 @@ export function HubApp() {
     } finally {
       setLoading(false);
     }
-  }, [view, query, colorFilter, tagFilter]);
+  }, [account, view, query, colorFilter, tagFilter]);
 
   useEffect(() => {
+    if (!account) return;
     const timer = window.setTimeout(() => {
       void loadData();
     }, query ? 120 : 0);
     return () => window.clearTimeout(timer);
-  }, [loadData, query]);
+  }, [account, loadData, query]);
 
   useEffect(() => {
+    if (!account) return;
     const unlistenNotes = pinfoldApi.onNotesChanged(() => {
       void loadData();
     });
@@ -110,7 +147,7 @@ export function HubApp() {
       void unlistenNotes.then((fn) => fn());
       void unlistenMissed.then((fn) => fn());
     };
-  }, [loadData]);
+  }, [account, loadData]);
 
   const handleCreateNote = useCallback(async () => {
     await pinfoldApi.createNote({
@@ -165,6 +202,26 @@ export function HubApp() {
     if (!dest) return;
     await pinfoldApi.exportNote(note.id, inferExportFormat(dest), dest);
   };
+
+  const handleLogout = async () => {
+    await pinfoldApi.logoutAccount();
+    setAccount(null);
+  };
+
+  if (!authChecked) {
+    return <div className="h-full" style={{ backgroundColor: 'var(--hub-bg)' }} />;
+  }
+
+  if (!account) {
+    return (
+      <AuthScreen
+        onAuthenticated={(loggedIn) => {
+          setAccount(loggedIn);
+          setLoading(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -311,11 +368,24 @@ export function HubApp() {
           </div>
 
           <div
-            className="mt-4 flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px]"
-            style={{ color: 'var(--hub-ink-subtle)' }}
+            className="mt-4 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2"
+            style={{ borderColor: 'var(--hub-border)', backgroundColor: 'var(--hub-surface)' }}
           >
-            <ShieldCheck size={14} style={{ color: 'var(--hub-accent)' }} />
-            <span>Tamamen yerel · Bulutsuz</span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-semibold">{account.displayName}</div>
+              <div className="truncate text-[10.5px]" style={{ color: 'var(--hub-ink-subtle)' }}>
+                @{account.username}
+              </div>
+            </div>
+            <button
+              type="button"
+              title="Çıkış Yap"
+              onClick={() => void handleLogout()}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--hub-ink-muted)' }}
+            >
+              <LogOut size={14} />
+            </button>
           </div>
         </aside>
 
@@ -499,12 +569,14 @@ export function HubApp() {
 
       {settingsOpen && (
         <SettingsDrawer
+          account={account}
           settings={settings}
           onUpdate={handleUpdateSettings}
           onSettingsReplaced={(next) => {
             applyThemeMode(next.theme);
             setSettings(next);
           }}
+          onLogout={handleLogout}
           onClose={() => setSettingsOpen(false)}
         />
       )}

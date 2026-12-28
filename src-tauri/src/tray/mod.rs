@@ -2,9 +2,9 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
-use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::CreateNoteInput;
+use crate::session::SessionManager;
 use crate::windows;
 
 const MENU_OPEN_HUB: &str = "tray_open_hub";
@@ -42,20 +42,28 @@ pub fn setup_tray(app: &AppHandle) -> AppResult<()> {
                 let _ = windows::focus_hub_window(app);
             }
             MENU_QUICK_CAPTURE => {
-                let _ = windows::open_quick_capture_window(app);
+                if app.state::<SessionManager>().current_account().is_some() {
+                    let _ = windows::open_quick_capture_window(app);
+                } else {
+                    let _ = windows::focus_hub_window(app);
+                }
             }
             MENU_NEW_NOTE => {
-                let db = app.state::<Database>();
-                if let Ok(note) = db.create_note(CreateNoteInput {
-                    open_window: Some(true),
-                    ..Default::default()
-                }) {
-                    let _ = windows::open_or_focus_note_window(app, &db, &note);
+                if let Ok(db) = app.state::<SessionManager>().active_db() {
+                    if let Ok(note) = db.create_note(CreateNoteInput {
+                        open_window: Some(true),
+                        ..Default::default()
+                    }) {
+                        let _ = windows::open_or_focus_note_window(app, &db, &note);
+                    }
+                } else {
+                    let _ = windows::focus_hub_window(app);
                 }
             }
             MENU_GATHER => {
-                let db = app.state::<Database>();
-                let _ = windows::gather_note_windows(app, &db);
+                if let Ok(db) = app.state::<SessionManager>().active_db() {
+                    let _ = windows::gather_note_windows(app, &db);
+                }
             }
             MENU_QUIT => {
                 app.exit(0);

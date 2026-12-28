@@ -11,6 +11,7 @@ use crate::domain::models::{
 };
 use crate::domain::turkish::{build_fts_query, normalize_turkish};
 use crate::security;
+use crate::security::vault::VaultKey;
 
 const SELECT_NOTE_COLUMNS: &str = "
     n.id, n.title, n.content_json, n.content_text, n.editor_mode, n.color,
@@ -89,7 +90,20 @@ pub(crate) fn sync_fts_entry(
     Ok(())
 }
 
-pub(crate) fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
+pub(crate) fn decrypt_note_fields(note: &mut Note, key: Option<&VaultKey>) -> AppResult<()> {
+    if let Some(k) = key {
+        note.title = k.decrypt_string(&note.title)?;
+        note.content_json = k.decrypt_string(&note.content_json)?;
+        note.content_text = k.decrypt_string(&note.content_text)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn fetch_note_by_id_with_key(
+    conn: &Connection,
+    id: &str,
+    key: Option<&VaultKey>,
+) -> AppResult<Note> {
     let sql = format!(
         "SELECT {} FROM notes n JOIN note_windows w ON w.note_id = n.id WHERE n.id = ?1",
         SELECT_NOTE_COLUMNS
@@ -98,8 +112,13 @@ pub(crate) fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
         .query_row(&sql, params![id], map_note_row)
         .optional()?
         .ok_or_else(|| PinfoldError::NotFound(id.to_string()))?;
+    decrypt_note_fields(&mut note, key)?;
     note.tags = load_tags_for_note(conn, &note.id)?;
     Ok(note)
+}
+
+pub(crate) fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
+    fetch_note_by_id_with_key(conn, id, None)
 }
 
 impl Database {
@@ -110,10 +129,18 @@ impl Database {
         let title = input.title.unwrap_or_default();
         let content_json = input.content_json.unwrap_or_default();
         let content_text = input.content_text.unwrap_or_default();
-        let search_text = normalize_turkish(&format!("{} {}", title, content_text));
+        let stored_title = self.encrypt_field(&title)?;
+        let stored_json = self.encrypt_field(&content_json)?;
+        let stored_text = self.encrypt_field(&content_text)?;
+        let search_text = if self.vault_key().is_some() {
+            String::new()
+        } else {
+            normalize_turkish(&format!("{} {}", title, content_text))
+        };
         let editor_mode = input.editor_mode.unwrap_or(EditorMode::Rich);
         let color = sanitize_color(input.color.as_deref().unwrap_or(&settings.default_color));
         let is_open = i64::from(input.open_window.unwrap_or(true));
+        let key = self.vault_key().cloned();
 
         self.with_conn(|conn| {
             let tx = conn.transaction()?;
@@ -125,9 +152,9 @@ impl Database {
                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, 0, 0, NULL, ?8, ?9)",
                 params![
                     id,
-                    title,
-                    content_json,
-                    content_text,
+                    stored_title,
+                    stored_json,
+                    stored_text,
                     search_text,
                     editor_mode.as_str(),
                     color,
@@ -143,15 +170,17 @@ impl Database {
             )?;
             sync_fts_entry(&tx, &id, &title, &content_text, false, None)?;
             tx.commit()?;
-            fetch_note_by_id(conn, &id)
+            fetch_note_by_id_with_key(conn, &id, key.as_ref())
         })
     }
 
     pub fn get_note(&self, id: &str) -> AppResult<Note> {
-        self.with_conn(|conn| fetch_note_by_id(conn, id))
+        let key = self.vault_key().cloned();
+        self.with_conn(|conn| fetch_note_by_id_with_key(conn, id, key.as_ref()))
     }
 
     pub fn list_notes(&self, filter: ListNotesFilter) -> AppResult<Vec<Note>> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
             let fts_query = filter.query.as_deref().and_then(build_fts_query);
             let mut sql = String::from("SELECT ");
@@ -204,6 +233,7 @@ impl Database {
             let mut notes = Vec::new();
             for row in rows {
                 let mut note = row?;
+                decrypt_note_fields(&mut note, key.as_ref())?;
                 note.tags = load_tags_for_note(conn, &note.id)?;
                 notes.push(note);
             }
@@ -212,8 +242,9 @@ impl Database {
     }
 
     pub fn update_note(&self, input: UpdateNoteInput) -> AppResult<Note> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, &input.id)?;
+            let existing = fetch_note_by_id_with_key(conn, &input.id, key.as_ref())?;
             let title = input.title.unwrap_or_else(|| existing.title.clone());
             let content_json = input
                 .content_json
@@ -232,11 +263,28 @@ impl Database {
                 .tasks_total
                 .unwrap_or(existing.tasks_total)
                 .max(tasks_completed);
-            let search_text = normalize_turkish(&format!("{} {}", title, content_text));
+
+            let stored_title = match &key {
+                Some(k) => k.encrypt_string(&title)?,
+                None => title.clone(),
+            };
+            let stored_json = match &key {
+                Some(k) => k.encrypt_string(&content_json)?,
+                None => content_json.clone(),
+            };
+            let stored_text = match &key {
+                Some(k) => k.encrypt_string(&content_text)?,
+                None => content_text.clone(),
+            };
+            let search_text = if key.is_some() {
+                String::new()
+            } else {
+                normalize_turkish(&format!("{} {}", title, content_text))
+            };
             let now = Utc::now().to_rfc3339();
 
             let tx = conn.transaction()?;
-            maybe_snapshot_before_update(&tx, &existing, &title, &content_text)?;
+            maybe_snapshot_before_update(&tx, &existing, &title, &content_text, key.as_ref())?;
             tx.execute(
                 "UPDATE notes SET
                     title = ?1,
@@ -251,9 +299,9 @@ impl Database {
                     updated_at = ?10
                  WHERE id = ?11",
                 params![
-                    title,
-                    content_json,
-                    content_text,
+                    stored_title,
+                    stored_json,
+                    stored_text,
                     search_text,
                     editor_mode.as_str(),
                     color,
@@ -273,13 +321,14 @@ impl Database {
                 existing.deleted_at.as_deref(),
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, &input.id)
+            fetch_note_by_id_with_key(conn, &input.id, key.as_ref())
         })
     }
 
     pub fn set_archived(&self, id: &str, archived: bool) -> AppResult<Note> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, id)?;
+            let existing = fetch_note_by_id_with_key(conn, id, key.as_ref())?;
             let now = Utc::now().to_rfc3339();
             let tx = conn.transaction()?;
             tx.execute(
@@ -301,13 +350,14 @@ impl Database {
                 existing.deleted_at.as_deref(),
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, id)
+            fetch_note_by_id_with_key(conn, id, key.as_ref())
         })
     }
 
     pub fn move_to_trash(&self, id: &str) -> AppResult<Note> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, id)?;
+            let existing = fetch_note_by_id_with_key(conn, id, key.as_ref())?;
             let now = Utc::now().to_rfc3339();
             let tx = conn.transaction()?;
             tx.execute(
@@ -327,13 +377,14 @@ impl Database {
                 Some(&now),
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, id)
+            fetch_note_by_id_with_key(conn, id, key.as_ref())
         })
     }
 
     pub fn restore_from_trash(&self, id: &str) -> AppResult<Note> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, id)?;
+            let existing = fetch_note_by_id_with_key(conn, id, key.as_ref())?;
             let now = Utc::now().to_rfc3339();
             let tx = conn.transaction()?;
             tx.execute(
@@ -349,7 +400,7 @@ impl Database {
                 None,
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, id)
+            fetch_note_by_id_with_key(conn, id, key.as_ref())
         })
     }
 
@@ -380,8 +431,9 @@ impl Database {
     }
 
     pub fn update_window_state(&self, input: UpdateWindowStateInput) -> AppResult<Note> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, &input.note_id)?;
+            let existing = fetch_note_by_id_with_key(conn, &input.note_id, key.as_ref())?;
             let w = existing.window;
             let is_open = input.is_open.unwrap_or(w.is_open);
             let x = input.x.or(w.x);
@@ -418,11 +470,12 @@ impl Database {
                     input.note_id
                 ],
             )?;
-            fetch_note_by_id(conn, &input.note_id)
+            fetch_note_by_id_with_key(conn, &input.note_id, key.as_ref())
         })
     }
 
     pub fn list_open_window_notes(&self) -> AppResult<Vec<Note>> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
             let sql = format!(
                 "SELECT {} FROM notes n
@@ -436,6 +489,7 @@ impl Database {
             let mut notes = Vec::new();
             for row in rows {
                 let mut note = row?;
+                decrypt_note_fields(&mut note, key.as_ref())?;
                 note.tags = load_tags_for_note(conn, &note.id)?;
                 notes.push(note);
             }
@@ -651,8 +705,9 @@ impl Database {
             ));
         }
 
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
-            let existing = fetch_note_by_id(conn, note_id)?;
+            let existing = fetch_note_by_id_with_key(conn, note_id, key.as_ref())?;
             let now = Utc::now().to_rfc3339();
             let tx = conn.transaction()?;
             tx.execute(
@@ -668,7 +723,7 @@ impl Database {
                 existing.deleted_at.as_deref(),
             )?;
             tx.commit()?;
-            fetch_note_by_id(conn, note_id)
+            fetch_note_by_id_with_key(conn, note_id, key.as_ref())
         })
     }
 }

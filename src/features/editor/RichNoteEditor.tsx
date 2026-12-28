@@ -76,7 +76,7 @@ async function uploadImageFile(noteId: string, file: File): Promise<string | nul
   const buffer = await file.arrayBuffer();
   const bytes = Array.from(new Uint8Array(buffer));
   const attachment = await pinfoldApi.saveAttachment(noteId, file.type, bytes);
-  return convertFileSrc(attachment.filePath);
+  return convertFileSrc(attachment.fileName, 'pinfold-media');
 }
 
 export function RichNoteEditor({

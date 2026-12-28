@@ -10,9 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use chrono::Utc;
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 
+use crate::db::notes_repo::sync_fts_entry;
 use crate::domain::error::{AppResult, PinfoldError};
+use crate::security::vault::VaultKey;
 
 fn configure_connection(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(
@@ -29,10 +31,23 @@ pub struct Database {
     db_path: PathBuf,
     backups_dir: PathBuf,
     attachments_dir: PathBuf,
+    vault_key: Option<VaultKey>,
 }
 
 impl Database {
+    #[cfg(test)]
     pub fn open(app_data_dir: &Path) -> AppResult<Self> {
+        Self::open_internal(app_data_dir, None)
+    }
+
+    pub fn open_encrypted(app_data_dir: &Path, vault_key: VaultKey) -> AppResult<Self> {
+        let db = Self::open_internal(app_data_dir, Some(vault_key))?;
+        db.encrypt_legacy_plaintext_rows()?;
+        db.rebuild_search_index()?;
+        Ok(db)
+    }
+
+    fn open_internal(app_data_dir: &Path, vault_key: Option<VaultKey>) -> AppResult<Self> {
         fs::create_dir_all(app_data_dir)?;
         let backups_dir = app_data_dir.join("backups");
         let attachments_dir = app_data_dir.join("attachments");
@@ -48,9 +63,100 @@ impl Database {
             db_path,
             backups_dir,
             attachments_dir,
+            vault_key,
         };
         db.run_migrations()?;
         Ok(db)
+    }
+
+    pub fn vault_key(&self) -> Option<&VaultKey> {
+        self.vault_key.as_ref()
+    }
+
+    pub fn encrypt_field(&self, plaintext: &str) -> AppResult<String> {
+        match &self.vault_key {
+            Some(key) => key.encrypt_string(plaintext),
+            None => Ok(plaintext.to_string()),
+        }
+    }
+
+    fn encrypt_legacy_plaintext_rows(&self) -> AppResult<()> {
+        let Some(key) = &self.vault_key else {
+            return Ok(());
+        };
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare("SELECT id, title, content_json, content_text FROM notes")?;
+            let rows: Vec<(String, String, String, String)> = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(stmt);
+
+            let tx = conn.transaction()?;
+            for (id, title, cjson, ctext) in rows {
+                let needs_enc = (!title.is_empty() && !title.starts_with("enc:v1:"))
+                    || (!cjson.is_empty() && !cjson.starts_with("enc:v1:"))
+                    || (!ctext.is_empty() && !ctext.starts_with("enc:v1:"));
+                if needs_enc {
+                    let et = key.encrypt_string(&key.decrypt_string(&title)?)?;
+                    let ej = key.encrypt_string(&key.decrypt_string(&cjson)?)?;
+                    let ec = key.encrypt_string(&key.decrypt_string(&ctext)?)?;
+                    tx.execute(
+                        "UPDATE notes SET title = ?1, content_json = ?2, content_text = ?3, search_text = '' WHERE id = ?4",
+                        params![et, ej, ec, id],
+                    )?;
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn rebuild_search_index(&self) -> AppResult<()> {
+        let key = self.vault_key.clone();
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, title, content_text, is_locked, deleted_at FROM notes",
+            )?;
+            let rows: Vec<(String, String, String, bool, Option<String>)> = stmt
+                .query_map([], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get::<_, i64>(3)? != 0,
+                        r.get(4)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(stmt);
+
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM notes_fts", [])?;
+            for (id, raw_title, raw_body, is_locked, deleted_at) in rows {
+                let title = match &key {
+                    Some(k) => k.decrypt_string(&raw_title)?,
+                    None => raw_title,
+                };
+                let body = match &key {
+                    Some(k) => k.decrypt_string(&raw_body)?,
+                    None => raw_body,
+                };
+                sync_fts_entry(&tx, &id, &title, &body, is_locked, deleted_at.as_deref())?;
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn clear_search_index(&self) -> AppResult<()> {
+        self.with_conn(|conn| {
+            conn.execute_batch(
+                "DELETE FROM notes_fts;
+                 UPDATE notes SET search_text = '';
+                 PRAGMA wal_checkpoint(TRUNCATE);",
+            )?;
+            Ok(())
+        })
     }
 
     pub fn with_conn<T, F>(&self, op: F) -> AppResult<T>
@@ -106,6 +212,9 @@ impl Database {
         drop(guard);
 
         self.run_migrations()?;
+        if self.vault_key.is_some() {
+            self.rebuild_search_index()?;
+        }
         Ok(())
     }
 

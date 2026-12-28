@@ -90,6 +90,7 @@ impl Database {
     }
 
     pub fn list_missed_reminders(&self) -> AppResult<Vec<ReminderWithNote>> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.note_id, r.remind_at, r.status, r.sound_enabled, r.snoozed_until,
@@ -102,7 +103,11 @@ impl Database {
             let rows = stmt.query_map([], map_reminder_with_note)?;
             let mut items = Vec::new();
             for row in rows {
-                items.push(row?);
+                let mut item = row?;
+                if let Some(k) = &key {
+                    item.note_title = k.decrypt_string(&item.note_title)?;
+                }
+                items.push(item);
             }
             Ok(items)
         })
@@ -168,6 +173,7 @@ impl Database {
     }
 
     pub fn collect_due_and_fire(&self, now_iso: &str) -> AppResult<Vec<ReminderWithNote>> {
+        let key = self.vault_key().cloned();
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.note_id, r.remind_at, r.status, r.sound_enabled, r.snoozed_until,
@@ -180,7 +186,11 @@ impl Database {
             let rows = stmt.query_map(params![now_iso], map_reminder_with_note)?;
             let mut due = Vec::new();
             for row in rows {
-                due.push(row?);
+                let mut item = row?;
+                if let Some(k) = &key {
+                    item.note_title = k.decrypt_string(&item.note_title)?;
+                }
+                due.push(item);
             }
             drop(stmt);
 

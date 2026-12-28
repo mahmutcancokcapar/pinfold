@@ -1,24 +1,47 @@
+mod accounts;
 mod backup;
 mod commands;
 mod db;
 mod domain;
 mod scheduler;
 mod security;
+mod session;
 mod shortcuts;
 mod tray;
 mod updater;
 mod windows;
 
+use tauri::http::Response;
 use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-use crate::db::Database;
+use crate::session::SessionManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let started_from_autostart = std::env::args().any(|arg| arg == "--autostart");
 
     tauri::Builder::default()
+        .register_uri_scheme_protocol("pinfold-media", |ctx, request| {
+            let file_name = request.uri().path().trim_start_matches('/');
+            let sessions = ctx.app_handle().state::<SessionManager>();
+            let result = sessions
+                .active_db()
+                .and_then(|db| db.read_attachment_bytes(file_name));
+
+            match result {
+                Ok((bytes, mime)) => Response::builder()
+                    .status(200)
+                    .header("Content-Type", mime)
+                    .header("Cache-Control", "private, max-age=3600")
+                    .body(bytes)
+                    .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap()),
+                Err(_) => Response::builder()
+                    .status(404)
+                    .body(Vec::new())
+                    .unwrap_or_else(|_| Response::new(Vec::new())),
+            }
+        })
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             let _ = windows::focus_hub_window(app);
         }))
@@ -36,32 +59,42 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .expect("uygulama veri klasörü alınamadı");
-            let database = Database::open(&app_data_dir)
-                .expect("veritabanı başlatılamadı");
-            app.manage(database);
+            let sessions = SessionManager::open(&app_data_dir)
+                .expect("oturum yöneticisi başlatılamadı");
+            app.manage(sessions);
 
-            let db_state = app.state::<Database>();
-            windows::configure_hub_window(app.handle(), started_from_autostart);
+            let session_state = app.state::<SessionManager>();
+            let has_session = session_state.current_account().is_some();
+            windows::configure_hub_window(app.handle(), started_from_autostart && has_session);
             let _ = tray::setup_tray(app.handle());
 
-            if let Ok(settings) = db_state.get_settings() {
-                let _ = shortcuts::register_quick_capture_shortcut(
-                    app.handle(),
-                    &settings.quick_capture_shortcut,
-                );
-                if settings.launch_on_startup && !cfg!(debug_assertions) {
-                    let autolaunch = app.autolaunch();
-                    if matches!(autolaunch.is_enabled(), Ok(false)) {
-                        let _ = autolaunch.enable();
+            if let Ok(db) = session_state.active_db() {
+                if let Ok(settings) = db.get_settings() {
+                    let _ = shortcuts::register_quick_capture_shortcut(
+                        app.handle(),
+                        &settings.quick_capture_shortcut,
+                    );
+                    if settings.launch_on_startup && !cfg!(debug_assertions) {
+                        let autolaunch = app.autolaunch();
+                        if matches!(autolaunch.is_enabled(), Ok(false)) {
+                            let _ = autolaunch.enable();
+                        }
                     }
                 }
+                windows::restore_open_notes(app.handle(), &db);
             }
 
-            windows::restore_open_notes(app.handle(), &db_state);
             scheduler::start_reminder_scheduler(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_current_account,
+            commands::register_account,
+            commands::login_account,
+            commands::logout_account,
+            commands::change_account_password,
+            commands::reset_account_password,
+            commands::delete_current_account,
             commands::list_notes,
             commands::get_note,
             commands::create_note,

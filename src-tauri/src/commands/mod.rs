@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::accounts::{Account, AuthResult};
 use crate::backup;
-use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{
     AppSettings, BackupImportResult, CreateNoteInput, ExportFormat, ListNotesFilter, Note,
@@ -12,29 +12,132 @@ use crate::domain::models::{
     UpdateNoteInput, UpdateSettingsInput, UpsertReminderInput,
 };
 use crate::scheduler;
+use crate::session::SessionManager;
 use crate::shortcuts;
 use crate::updater;
 use crate::windows::{self, EVENT_NOTES_CHANGED};
 
 const EVENT_NOTE_UPDATED: &str = "pinfold:note-updated";
 const EVENT_SETTINGS_CHANGED: &str = "pinfold:settings-changed";
+const EVENT_AUTH_CHANGED: &str = "pinfold:auth-changed";
 
-#[tauri::command]
-pub fn list_notes(db: State<'_, Database>, filter: ListNotesFilter) -> AppResult<Vec<Note>> {
-    db.list_notes(filter)
+fn bootstrap_session_runtime(app: &AppHandle, sessions: &SessionManager) {
+    if let Ok(db) = sessions.active_db() {
+        if let Ok(settings) = db.get_settings() {
+            shortcuts::unregister_all_shortcuts(app);
+            let _ = shortcuts::register_quick_capture_shortcut(app, &settings.quick_capture_shortcut);
+            let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
+        }
+        windows::restore_open_notes(app, &db);
+        scheduler::check_missed_for_active_session(app);
+    }
 }
 
 #[tauri::command]
-pub fn get_note(db: State<'_, Database>, id: String) -> AppResult<Note> {
-    db.get_note(&id)
+pub fn get_current_account(sessions: State<'_, SessionManager>) -> Option<Account> {
+    sessions.current_account()
+}
+
+#[tauri::command]
+pub fn register_account(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    username: String,
+    display_name: String,
+    password: String,
+) -> AppResult<AuthResult> {
+    windows::close_all_note_windows(&app);
+    let _ = windows::close_quick_capture_window(&app);
+    let result = sessions.register(&username, &display_name, &password)?;
+    bootstrap_session_runtime(&app, &sessions);
+    let _ = app.emit(EVENT_AUTH_CHANGED, Some(&result.account));
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn login_account(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    username: String,
+    password: String,
+) -> AppResult<AuthResult> {
+    windows::close_all_note_windows(&app);
+    let _ = windows::close_quick_capture_window(&app);
+    let result = sessions.login(&username, &password)?;
+    bootstrap_session_runtime(&app, &sessions);
+    let _ = app.emit(EVENT_AUTH_CHANGED, Some(&result.account));
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn logout_account(app: AppHandle, sessions: State<'_, SessionManager>) -> AppResult<()> {
+    windows::close_all_note_windows(&app);
+    let _ = windows::close_quick_capture_window(&app);
+    shortcuts::unregister_all_shortcuts(&app);
+    sessions.logout()?;
+    let _ = app.emit(EVENT_AUTH_CHANGED, Option::<Account>::None);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn change_account_password(
+    sessions: State<'_, SessionManager>,
+    current_password: String,
+    new_password: String,
+) -> AppResult<()> {
+    sessions.change_password(&current_password, &new_password)
+}
+
+#[tauri::command]
+pub fn reset_account_password(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    username: String,
+    recovery_code: String,
+    new_password: String,
+) -> AppResult<AuthResult> {
+    windows::close_all_note_windows(&app);
+    let _ = windows::close_quick_capture_window(&app);
+    let result = sessions.reset_password_with_recovery(&username, &recovery_code, &new_password)?;
+    bootstrap_session_runtime(&app, &sessions);
+    let _ = app.emit(EVENT_AUTH_CHANGED, Some(&result.account));
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn delete_current_account(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    password: String,
+) -> AppResult<()> {
+    windows::close_all_note_windows(&app);
+    let _ = windows::close_quick_capture_window(&app);
+    shortcuts::unregister_all_shortcuts(&app);
+    sessions.delete_current_account(&password)?;
+    let _ = app.emit(EVENT_AUTH_CHANGED, Option::<Account>::None);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_notes(
+    sessions: State<'_, SessionManager>,
+    filter: ListNotesFilter,
+) -> AppResult<Vec<Note>> {
+    sessions.active_db()?.list_notes(filter)
+}
+
+#[tauri::command]
+pub fn get_note(sessions: State<'_, SessionManager>, id: String) -> AppResult<Note> {
+    sessions.active_db()?.get_note(&id)
 }
 
 #[tauri::command]
 pub fn create_note(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     input: CreateNoteInput,
 ) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     let should_open = input.open_window.unwrap_or(true);
     let note = db.create_note(input)?;
     if should_open {
@@ -48,17 +151,22 @@ pub fn create_note(
 #[tauri::command]
 pub fn update_note(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     input: UpdateNoteInput,
 ) -> AppResult<Note> {
-    let note = db.update_note(input)?;
+    let note = sessions.active_db()?.update_note(input)?;
     let _ = app.emit(EVENT_NOTE_UPDATED, &note);
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
 }
 
 #[tauri::command]
-pub fn archive_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<Note> {
+pub fn archive_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     windows::close_note_window(&app, &db, &id)?;
     let note = db.set_archived(&id, true)?;
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
@@ -66,14 +174,23 @@ pub fn archive_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppR
 }
 
 #[tauri::command]
-pub fn unarchive_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<Note> {
-    let note = db.set_archived(&id, false)?;
+pub fn unarchive_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<Note> {
+    let note = sessions.active_db()?.set_archived(&id, false)?;
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
 }
 
 #[tauri::command]
-pub fn trash_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<Note> {
+pub fn trash_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     windows::close_note_window(&app, &db, &id)?;
     let note = db.move_to_trash(&id)?;
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
@@ -81,8 +198,12 @@ pub fn trash_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppRes
 }
 
 #[tauri::command]
-pub fn restore_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<Note> {
-    let note = db.restore_from_trash(&id)?;
+pub fn restore_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<Note> {
+    let note = sessions.active_db()?.restore_from_trash(&id)?;
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
 }
@@ -90,9 +211,10 @@ pub fn restore_note(app: AppHandle, db: State<'_, Database>, id: String) -> AppR
 #[tauri::command]
 pub fn delete_note_permanently(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     id: String,
 ) -> AppResult<()> {
+    let db = sessions.active_db()?;
     windows::close_note_window(&app, &db, &id)?;
     db.delete_permanently(&id)?;
     let _ = app.emit(EVENT_NOTES_CHANGED, &id);
@@ -100,59 +222,73 @@ pub fn delete_note_permanently(
 }
 
 #[tauri::command]
-pub fn empty_trash(app: AppHandle, db: State<'_, Database>) -> AppResult<usize> {
-    let removed = db.empty_trash()?;
+pub fn empty_trash(app: AppHandle, sessions: State<'_, SessionManager>) -> AppResult<usize> {
+    let removed = sessions.active_db()?.empty_trash()?;
     let _ = app.emit(EVENT_NOTES_CHANGED, "trash-emptied");
     Ok(removed)
 }
 
 #[tauri::command]
-pub fn open_note_window(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<()> {
+pub fn open_note_window(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<()> {
+    let db = sessions.active_db()?;
     let note = db.get_note(&id)?;
     windows::open_or_focus_note_window(&app, &db, &note)
 }
 
 #[tauri::command]
-pub fn close_note_window(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<()> {
+pub fn close_note_window(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+) -> AppResult<()> {
+    let db = sessions.active_db()?;
     windows::close_note_window(&app, &db, &id)
 }
 
 #[tauri::command]
 pub fn set_note_always_on_top(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     id: String,
     always_on_top: bool,
 ) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     windows::set_note_always_on_top(&app, &db, &id, always_on_top)
 }
 
 #[tauri::command]
 pub fn set_note_opacity(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     id: String,
     opacity: f64,
 ) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     windows::set_note_opacity(&app, &db, &id, opacity)
 }
 
 #[tauri::command]
 pub fn set_note_collapsed(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     id: String,
     collapsed: bool,
 ) -> AppResult<Note> {
+    let db = sessions.active_db()?;
     windows::set_note_collapsed(&app, &db, &id, collapsed)
 }
 
 #[tauri::command]
 pub fn setup_pin(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     pin: String,
 ) -> AppResult<PinSetupResult> {
+    let db = sessions.active_db()?;
     let res = db.setup_pin(&pin)?;
     if let Ok(settings) = db.get_settings() {
         let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
@@ -161,17 +297,18 @@ pub fn setup_pin(
 }
 
 #[tauri::command]
-pub fn verify_pin(db: State<'_, Database>, pin: String) -> AppResult<bool> {
-    db.verify_pin(&pin)
+pub fn verify_pin(sessions: State<'_, SessionManager>, pin: String) -> AppResult<bool> {
+    sessions.active_db()?.verify_pin(&pin)
 }
 
 #[tauri::command]
 pub fn change_pin(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     current_pin: String,
     new_pin: String,
 ) -> AppResult<PinSetupResult> {
+    let db = sessions.active_db()?;
     let res = db.change_pin(&current_pin, &new_pin)?;
     if let Ok(settings) = db.get_settings() {
         let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
@@ -182,10 +319,11 @@ pub fn change_pin(
 #[tauri::command]
 pub fn reset_pin_with_recovery(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     recovery_code: String,
     new_pin: String,
 ) -> AppResult<PinSetupResult> {
+    let db = sessions.active_db()?;
     let res = db.reset_pin_with_recovery(&recovery_code, &new_pin)?;
     if let Ok(settings) = db.get_settings() {
         let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
@@ -196,11 +334,11 @@ pub fn reset_pin_with_recovery(
 #[tauri::command]
 pub fn set_note_locked(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     id: String,
     locked: bool,
 ) -> AppResult<Note> {
-    let note = db.set_note_locked(&id, locked)?;
+    let note = sessions.active_db()?.set_note_locked(&id, locked)?;
     let _ = app.emit(EVENT_NOTE_UPDATED, &note);
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
@@ -209,9 +347,10 @@ pub fn set_note_locked(
 #[tauri::command]
 pub fn upsert_reminder(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     input: UpsertReminderInput,
 ) -> AppResult<NoteReminder> {
+    let db = sessions.active_db()?;
     let reminder = db.upsert_reminder(input)?;
     if let Ok(missed) = db.list_missed_reminders() {
         let _ = app.emit(scheduler::EVENT_MISSED_REMINDERS, &missed);
@@ -221,24 +360,27 @@ pub fn upsert_reminder(
 
 #[tauri::command]
 pub fn get_active_reminder(
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
 ) -> AppResult<Option<NoteReminder>> {
-    db.get_active_reminder_for_note(&note_id)
+    sessions.active_db()?.get_active_reminder_for_note(&note_id)
 }
 
 #[tauri::command]
-pub fn list_missed_reminders(db: State<'_, Database>) -> AppResult<Vec<ReminderWithNote>> {
-    db.list_missed_reminders()
+pub fn list_missed_reminders(
+    sessions: State<'_, SessionManager>,
+) -> AppResult<Vec<ReminderWithNote>> {
+    sessions.active_db()?.list_missed_reminders()
 }
 
 #[tauri::command]
 pub fn snooze_reminder(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     reminder_id: String,
     minutes: i64,
 ) -> AppResult<NoteReminder> {
+    let db = sessions.active_db()?;
     let reminder = db.snooze_reminder(&reminder_id, minutes)?;
     if let Ok(missed) = db.list_missed_reminders() {
         let _ = app.emit(scheduler::EVENT_MISSED_REMINDERS, &missed);
@@ -249,9 +391,10 @@ pub fn snooze_reminder(
 #[tauri::command]
 pub fn complete_reminder(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     reminder_id: String,
 ) -> AppResult<NoteReminder> {
+    let db = sessions.active_db()?;
     let reminder = db.update_reminder_status(&reminder_id, "completed")?;
     if let Ok(missed) = db.list_missed_reminders() {
         let _ = app.emit(scheduler::EVENT_MISSED_REMINDERS, &missed);
@@ -262,9 +405,10 @@ pub fn complete_reminder(
 #[tauri::command]
 pub fn dismiss_reminder(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     reminder_id: String,
 ) -> AppResult<NoteReminder> {
+    let db = sessions.active_db()?;
     let reminder = db.update_reminder_status(&reminder_id, "dismissed")?;
     if let Ok(missed) = db.list_missed_reminders() {
         let _ = app.emit(scheduler::EVENT_MISSED_REMINDERS, &missed);
@@ -278,7 +422,8 @@ pub fn focus_hub(app: AppHandle) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn gather_note_windows(app: AppHandle, db: State<'_, Database>) -> AppResult<usize> {
+pub fn gather_note_windows(app: AppHandle, sessions: State<'_, SessionManager>) -> AppResult<usize> {
+    let db = sessions.active_db()?;
     windows::gather_note_windows(&app, &db)
 }
 
@@ -295,9 +440,10 @@ pub fn close_quick_capture(app: AppHandle) -> AppResult<()> {
 #[tauri::command]
 pub fn set_quick_capture_shortcut(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     shortcut: String,
 ) -> AppResult<AppSettings> {
+    let db = sessions.active_db()?;
     let current = db.get_settings()?;
     shortcuts::update_quick_capture_shortcut(&app, &current.quick_capture_shortcut, &shortcut)?;
     let updated = db.update_settings(UpdateSettingsInput {
@@ -311,9 +457,10 @@ pub fn set_quick_capture_shortcut(
 #[tauri::command]
 pub fn set_launch_on_startup(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     enabled: bool,
 ) -> AppResult<AppSettings> {
+    let db = sessions.active_db()?;
     let autolaunch = app.autolaunch();
     if enabled {
         autolaunch
@@ -332,36 +479,39 @@ pub fn set_launch_on_startup(
 }
 
 #[tauri::command]
-pub fn list_revisions(db: State<'_, Database>, note_id: String) -> AppResult<Vec<NoteRevision>> {
-    db.list_revisions(&note_id)
+pub fn list_revisions(
+    sessions: State<'_, SessionManager>,
+    note_id: String,
+) -> AppResult<Vec<NoteRevision>> {
+    sessions.active_db()?.list_revisions(&note_id)
 }
 
 #[tauri::command]
 pub fn restore_revision(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
     revision_id: String,
 ) -> AppResult<Note> {
-    let note = db.restore_revision(&note_id, &revision_id)?;
+    let note = sessions.active_db()?.restore_revision(&note_id, &revision_id)?;
     let _ = app.emit(EVENT_NOTE_UPDATED, &note);
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
 }
 
 #[tauri::command]
-pub fn list_tags(db: State<'_, Database>) -> AppResult<Vec<TagSummary>> {
-    db.list_tags()
+pub fn list_tags(sessions: State<'_, SessionManager>) -> AppResult<Vec<TagSummary>> {
+    sessions.active_db()?.list_tags()
 }
 
 #[tauri::command]
 pub fn add_tag_to_note(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
     tag: String,
 ) -> AppResult<Note> {
-    let note = db.add_tag_to_note(&note_id, &tag)?;
+    let note = sessions.active_db()?.add_tag_to_note(&note_id, &tag)?;
     let _ = app.emit(EVENT_NOTE_UPDATED, &note);
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
@@ -370,11 +520,11 @@ pub fn add_tag_to_note(
 #[tauri::command]
 pub fn remove_tag_from_note(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
     tag: String,
 ) -> AppResult<Note> {
-    let note = db.remove_tag_from_note(&note_id, &tag)?;
+    let note = sessions.active_db()?.remove_tag_from_note(&note_id, &tag)?;
     let _ = app.emit(EVENT_NOTE_UPDATED, &note);
     let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
     Ok(note)
@@ -382,25 +532,29 @@ pub fn remove_tag_from_note(
 
 #[tauri::command]
 pub fn save_attachment(
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
     mime_type: String,
     bytes: Vec<u8>,
 ) -> AppResult<NoteAttachment> {
-    db.save_attachment(&note_id, &mime_type, &bytes)
+    sessions
+        .active_db()?
+        .save_attachment(&note_id, &mime_type, &bytes)
 }
 
 #[tauri::command]
-pub fn export_backup(db: State<'_, Database>, dest_path: String) -> AppResult<()> {
+pub fn export_backup(sessions: State<'_, SessionManager>, dest_path: String) -> AppResult<()> {
+    let db = sessions.active_db()?;
     backup::export_backup_zip(&db, &PathBuf::from(dest_path))
 }
 
 #[tauri::command]
 pub fn import_backup(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     zip_path: String,
 ) -> AppResult<BackupImportResult> {
+    let db = sessions.active_db()?;
     windows::close_all_note_windows(&app);
     let result = backup::import_backup_zip(&db, &PathBuf::from(zip_path))?;
     windows::restore_open_notes(&app, &db);
@@ -413,32 +567,36 @@ pub fn import_backup(
 
 #[tauri::command]
 pub fn export_note(
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     note_id: String,
     format: ExportFormat,
     dest_path: String,
 ) -> AppResult<()> {
-    let note = db.get_note(&note_id)?;
+    let note = sessions.active_db()?.get_note(&note_id)?;
     backup::export_note_to_file(&note, format, &PathBuf::from(dest_path))
 }
 
 #[tauri::command]
-pub fn get_settings(db: State<'_, Database>) -> AppResult<AppSettings> {
-    db.get_settings()
+pub fn get_settings(sessions: State<'_, SessionManager>) -> AppResult<AppSettings> {
+    match sessions.active_db() {
+        Ok(db) => db.get_settings(),
+        Err(_) => Ok(AppSettings::default()),
+    }
 }
 
 #[tauri::command]
 pub fn update_settings(
     app: AppHandle,
-    db: State<'_, Database>,
+    sessions: State<'_, SessionManager>,
     input: UpdateSettingsInput,
 ) -> AppResult<AppSettings> {
-    let settings = db.update_settings(input)?;
+    let settings = sessions.active_db()?.update_settings(input)?;
     let _ = app.emit(EVENT_SETTINGS_CHANGED, &settings);
     Ok(settings)
 }
 
 #[tauri::command]
-pub fn prepare_for_update(db: State<'_, Database>) -> AppResult<String> {
+pub fn prepare_for_update(sessions: State<'_, SessionManager>) -> AppResult<String> {
+    let db = sessions.active_db()?;
     updater::create_pre_update_backup(&db)
 }

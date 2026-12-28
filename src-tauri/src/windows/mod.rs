@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::{Note, UpdateWindowStateInput};
+use crate::session::SessionManager;
 
 pub const HUB_WINDOW_LABEL: &str = "hub";
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
@@ -145,15 +146,16 @@ fn flush_pending_geometry(
         data
     };
 
-    let db = app.state::<Database>();
-    let _ = db.update_window_state(UpdateWindowStateInput {
-        note_id: note_id.to_string(),
-        x: snapshot.0,
-        y: snapshot.1,
-        width: snapshot.2,
-        height: snapshot.3,
-        ..Default::default()
-    });
+    if let Ok(db) = app.state::<SessionManager>().active_db() {
+        let _ = db.update_window_state(UpdateWindowStateInput {
+            note_id: note_id.to_string(),
+            x: snapshot.0,
+            y: snapshot.1,
+            width: snapshot.2,
+            height: snapshot.3,
+            ..Default::default()
+        });
+    }
 }
 
 fn schedule_geometry_flush(
@@ -282,12 +284,13 @@ pub fn open_or_focus_note_window(app: &AppHandle, db: &Database, note: &Note) ->
         }
         WindowEvent::CloseRequested { .. } => {
             flush_pending_geometry(&app_handle, &note_id, &pending_geometry, None);
-            let db = app_handle.state::<Database>();
-            let _ = db.update_window_state(UpdateWindowStateInput {
-                note_id: note_id.clone(),
-                is_open: Some(false),
-                ..Default::default()
-            });
+            if let Ok(db) = app_handle.state::<SessionManager>().active_db() {
+                let _ = db.update_window_state(UpdateWindowStateInput {
+                    note_id: note_id.clone(),
+                    is_open: Some(false),
+                    ..Default::default()
+                });
+            }
             let _ = app_handle.emit(EVENT_NOTES_CHANGED, &note_id);
         }
         _ => {}
@@ -481,11 +484,13 @@ pub fn configure_hub_window(app: &AppHandle, start_hidden: bool) {
     let hub_ref = hub.clone();
     hub.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
-            let db = app_handle.state::<Database>();
-            let minimize_to_tray = db
-                .get_settings()
+            let minimize_to_tray = app_handle
+                .state::<SessionManager>()
+                .active_db()
+                .ok()
+                .and_then(|db| db.get_settings().ok())
                 .map(|s| s.minimize_to_tray)
-                .unwrap_or(true);
+                .unwrap_or(false);
             if minimize_to_tray {
                 api.prevent_close();
                 let _ = hub_ref.hide();

@@ -2,7 +2,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type {
+  Account,
   AppSettings,
+  AuthResult,
   BackupImportResult,
   CreateNoteInput,
   ExportFormat,
@@ -20,6 +22,18 @@ import type {
 } from '@/shared/types/note';
 
 export const pinfoldApi = {
+  getCurrentAccount: () => invoke<Account | null>('get_current_account'),
+  registerAccount: (username: string, displayName: string, password: string) =>
+    invoke<AuthResult>('register_account', { username, displayName, password }),
+  loginAccount: (username: string, password: string) =>
+    invoke<AuthResult>('login_account', { username, password }),
+  logoutAccount: () => invoke<void>('logout_account'),
+  changeAccountPassword: (currentPassword: string, newPassword: string) =>
+    invoke<void>('change_account_password', { currentPassword, newPassword }),
+  resetAccountPassword: (username: string, recoveryCode: string, newPassword: string) =>
+    invoke<AuthResult>('reset_account_password', { username, recoveryCode, newPassword }),
+  deleteCurrentAccount: (password: string) =>
+    invoke<void>('delete_current_account', { password }),
   listNotes: (filter: ListNotesFilter) => invoke<Note[]>('list_notes', { filter }),
   getNote: (id: string) => invoke<Note>('get_note', { id }),
   createNote: (input: CreateNoteInput = {}) => invoke<Note>('create_note', { input }),
@@ -97,4 +111,7 @@ export const pinfoldApi = {
 
   onMissedReminders: (handler: (items: ReminderWithNote[]) => void): Promise<UnlistenFn> =>
     listen<ReminderWithNote[]>('pinfold:missed-reminders', (event) => handler(event.payload)),
+
+  onAuthChanged: (handler: (account: Account | null) => void): Promise<UnlistenFn> =>
+    listen<Account | null>('pinfold:auth-changed', (event) => handler(event.payload)),
 };

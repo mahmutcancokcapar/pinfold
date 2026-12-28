@@ -47,11 +47,23 @@ impl Database {
 
         let ext = extension_for_mime(mime_type)?;
         let hash = sha256_hex(bytes);
-        let file_name = format!("{}.{}", hash, ext);
+        let file_name = if self.vault_key().is_some() {
+            format!("{}.{}.enc", hash, ext)
+        } else {
+            format!("{}.{}", hash, ext)
+        };
         let full_path = self.attachments_dir().join(&file_name);
 
         if !full_path.exists() {
-            fs::write(&full_path, bytes)?;
+            match self.vault_key() {
+                Some(key) => {
+                    let encrypted = key.encrypt_bytes(bytes)?;
+                    fs::write(&full_path, encrypted)?;
+                }
+                None => {
+                    fs::write(&full_path, bytes)?;
+                }
+            }
         }
 
         let full_path_str = full_path.to_string_lossy().into_owned();
@@ -104,5 +116,44 @@ impl Database {
                 created_at: now,
             })
         })
+    }
+
+    pub fn read_attachment_bytes(&self, file_name: &str) -> AppResult<(Vec<u8>, String)> {
+        if file_name.is_empty()
+            || file_name.contains('/')
+            || file_name.contains('\\')
+            || file_name.contains("..")
+        {
+            return Err(PinfoldError::Validation("Geçersiz ek dosya adı.".to_string()));
+        }
+
+        let path = self.attachments_dir().join(file_name);
+        if !path.exists() {
+            return Err(PinfoldError::NotFound(file_name.to_string()));
+        }
+
+        let raw = fs::read(&path)?;
+        let bytes = if file_name.ends_with(".enc") {
+            let key = self
+                .vault_key()
+                .ok_or_else(|| PinfoldError::Security("Kasa anahtarı bulunamadı.".to_string()))?;
+            key.decrypt_bytes(&raw)?
+        } else {
+            raw
+        };
+
+        let mime = if file_name.contains(".png") {
+            "image/png"
+        } else if file_name.contains(".jpg") || file_name.contains(".jpeg") {
+            "image/jpeg"
+        } else if file_name.contains(".webp") {
+            "image/webp"
+        } else if file_name.contains(".gif") {
+            "image/gif"
+        } else {
+            "application/octet-stream"
+        };
+
+        Ok((bytes, mime.to_string()))
     }
 }
