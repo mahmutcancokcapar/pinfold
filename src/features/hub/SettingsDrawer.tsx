@@ -902,7 +902,7 @@ export function SettingsDrawer({
             )}
           </section>
 
-          <section className="border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
+          <section className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
             <button
               type="button"
               disabled={checking}
@@ -918,13 +918,11 @@ export function SettingsDrawer({
               <span>{checking ? 'Kontrol ediliyor…' : 'Güncellemeleri Kontrol Et'}</span>
             </button>
             {updateMessage && (
-              <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
                 {updateMessage}
               </p>
             )}
-          </section>
 
-          <section className="border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
             {confirmUninstall ? (
               <div
                 className="flex flex-col gap-2.5 rounded-md border p-3"
