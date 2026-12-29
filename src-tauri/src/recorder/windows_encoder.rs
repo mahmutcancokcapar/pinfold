@@ -215,8 +215,9 @@ unsafe fn run_encode_loop(
     let mut pause_started: Option<Instant> = None;
     let mut next_audio_pts_100ns = 0i64;
     let mut last_video_pts_100ns = -1i64;
+    let mut frames_written = 0u64;
 
-    while !stop_flag.load(Ordering::Relaxed) {
+    while !stop_flag.load(Ordering::Relaxed) || frames_written < 2 {
         if paused_flag.load(Ordering::Relaxed) {
             if pause_started.is_none() {
                 pause_started = Some(Instant::now());
@@ -266,6 +267,7 @@ unsafe fn run_encode_loop(
                 writer
                     .WriteSample(video_stream_idx, &sample)
                     .map_err(|e| PinfoldError::Window(format!("Video karesi yazılamadı: {}", e)))?;
+                frames_written += 1;
             }
         }
 
