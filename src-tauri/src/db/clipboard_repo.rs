@@ -21,6 +21,7 @@ pub struct ClipboardItem {
     pub kind: String,
     pub content: String,
     pub preview: String,
+    pub label: String,
     pub image_file: Option<String>,
     pub is_pinned: bool,
     pub created_at: String,
@@ -214,7 +215,7 @@ impl Database {
         self.with_conn(|conn| {
             let mut item = conn
                 .query_row(
-                    "SELECT id, kind, content, preview, image_file, is_pinned, created_at, updated_at
+                    "SELECT id, kind, content, preview, label, image_file, is_pinned, created_at, updated_at
                      FROM clipboard_items WHERE id = ?1",
                     params![id],
                     |r| {
@@ -223,10 +224,11 @@ impl Database {
                             kind: r.get(1)?,
                             content: r.get(2)?,
                             preview: r.get(3)?,
-                            image_file: r.get(4)?,
-                            is_pinned: r.get::<_, i64>(5)? != 0,
-                            created_at: r.get(6)?,
-                            updated_at: r.get(7)?,
+                            label: r.get(4)?,
+                            image_file: r.get(5)?,
+                            is_pinned: r.get::<_, i64>(6)? != 0,
+                            created_at: r.get(7)?,
+                            updated_at: r.get(8)?,
                         })
                     },
                 )
@@ -236,6 +238,7 @@ impl Database {
             if let Some(k) = &key {
                 item.content = k.decrypt_string(&item.content)?;
                 item.preview = k.decrypt_string(&item.preview)?;
+                item.label = k.decrypt_string(&item.label)?;
             }
             Ok(item)
         })
@@ -251,7 +254,7 @@ impl Database {
 
         self.with_conn(|conn| {
             let mut sql = String::from(
-                "SELECT id, kind, content, preview, image_file, is_pinned, created_at, updated_at
+                "SELECT id, kind, content, preview, label, image_file, is_pinned, created_at, updated_at
                  FROM clipboard_items ",
             );
             let mut conds = Vec::new();
@@ -278,10 +281,11 @@ impl Database {
                     kind: r.get(1)?,
                     content: r.get(2)?,
                     preview: r.get(3)?,
-                    image_file: r.get(4)?,
-                    is_pinned: r.get::<_, i64>(5)? != 0,
-                    created_at: r.get(6)?,
-                    updated_at: r.get(7)?,
+                    label: r.get(4)?,
+                    image_file: r.get(5)?,
+                    is_pinned: r.get::<_, i64>(6)? != 0,
+                    created_at: r.get(7)?,
+                    updated_at: r.get(8)?,
                 })
             })?;
 
@@ -291,9 +295,10 @@ impl Database {
                 if let Some(k) = &key {
                     item.content = k.decrypt_string(&item.content)?;
                     item.preview = k.decrypt_string(&item.preview)?;
+                    item.label = k.decrypt_string(&item.label)?;
                 }
                 if let Some(ref q) = query_norm {
-                    let hay = normalize_turkish(&format!("{} {}", item.content, item.preview));
+                    let hay = normalize_turkish(&format!("{} {} {}", item.label, item.content, item.preview));
                     if !hay.contains(q) {
                         continue;
                     }
@@ -302,6 +307,26 @@ impl Database {
             }
             Ok(items)
         })
+    }
+
+    pub fn set_clipboard_label(&self, id: &str, raw_label: &str) -> AppResult<ClipboardItem> {
+        let trimmed: String = raw_label.trim().chars().take(80).collect();
+        let stored = if trimmed.is_empty() {
+            String::new()
+        } else {
+            self.encrypt_field(&trimmed)?
+        };
+        self.with_conn(|conn| {
+            let affected = conn.execute(
+                "UPDATE clipboard_items SET label = ?1 WHERE id = ?2",
+                params![stored, id],
+            )?;
+            if affected == 0 {
+                return Err(PinfoldError::NotFound(id.to_string()));
+            }
+            Ok(())
+        })?;
+        self.get_clipboard_item(id)
     }
 
     pub fn toggle_clipboard_pin(&self, id: &str) -> AppResult<ClipboardItem> {
@@ -387,9 +412,14 @@ mod tests {
             .expect("item2");
         assert_eq!(first.id, dup.id);
 
+        let labeled = db
+            .set_clipboard_label(&first.id, "Sunucu Şifresi")
+            .expect("label");
+        assert_eq!(labeled.label, "Sunucu Şifresi");
+
         let hits = db
             .list_clipboard_items(ListClipboardFilter {
-                query: Some("istanbul".to_string()),
+                query: Some("sifresi".to_string()),
                 ..Default::default()
             })
             .expect("list");

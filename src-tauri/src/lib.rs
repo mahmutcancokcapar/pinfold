@@ -162,6 +162,7 @@ pub fn run() {
             commands::list_clipboard_items,
             commands::copy_clipboard_item,
             commands::toggle_clipboard_pin,
+            commands::set_clipboard_label,
             commands::delete_clipboard_item,
             commands::clear_clipboard_history,
             commands::convert_clipboard_to_note,

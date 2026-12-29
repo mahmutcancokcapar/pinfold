@@ -1,0 +1,1 @@
+ALTER TABLE clipboard_items ADD COLUMN label TEXT NOT NULL DEFAULT '';

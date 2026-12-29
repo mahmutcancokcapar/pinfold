@@ -3,6 +3,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   Broom,
+  Check,
   ClipboardText,
   Code,
   Copy,
@@ -14,6 +15,7 @@ import {
   Pause,
   Play,
   PushPin,
+  Tag,
   TextAlignLeft,
   Trash,
   X,
@@ -71,9 +73,11 @@ export function ClipboardApp() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [editingLabelId, setEditingLabelId] = useState<string | null>(null);
+  const [labelDraft, setLabelDraft] = useState('');
 
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const labelInputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
@@ -171,16 +175,32 @@ export function ClipboardApp() {
 
   const handleClearUnpinned = useCallback(async () => {
     await pinfoldApi.clearClipboardHistory();
-    setConfirmClear(false);
   }, []);
+
+  const startEditLabel = useCallback((item: ClipboardItem) => {
+    setEditingLabelId(item.id);
+    setLabelDraft(item.label);
+    window.setTimeout(() => {
+      labelInputRef.current?.focus();
+      labelInputRef.current?.select();
+    }, 0);
+  }, []);
+
+  const commitLabel = useCallback(async () => {
+    if (!editingLabelId) return;
+    const id = editingLabelId;
+    const next = labelDraft;
+    setEditingLabelId(null);
+    await pinfoldApi.setClipboardLabel(id, next);
+  }, [editingLabelId, labelDraft]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (editingLabelId) return;
+
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (confirmClear) {
-          setConfirmClear(false);
-        } else if (query) {
+        if (query) {
           setQuery('');
         } else {
           handleClose();
@@ -207,7 +227,7 @@ export function ClipboardApp() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, confirmClear, handleClose, handlePaste, items, query]);
+  }, [activeIndex, editingLabelId, handleClose, handlePaste, items, query]);
 
   return (
     <div
@@ -259,35 +279,15 @@ export function ClipboardApp() {
             <span>{paused ? 'Sürdür' : 'Duraklat'}</span>
           </button>
 
-          {confirmClear ? (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleClearUnpinned()}
-                className="h-7 rounded-md bg-red-600 px-2 text-[11px] font-semibold text-white hover:bg-red-700"
-              >
-                Temizle
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                style={{ color: 'var(--hub-ink-muted)' }}
-              >
-                <X size={13} />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              title="Sabitlenmemiş Geçmişi Temizle"
-              onClick={() => setConfirmClear(true)}
-              className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: 'var(--hub-ink-muted)' }}
-            >
-              <Broom size={14.5} />
-            </button>
-          )}
+          <button
+            type="button"
+            title="Sabitlenmemiş Geçmişi Temizle"
+            onClick={() => void handleClearUnpinned()}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            style={{ color: 'var(--hub-ink-muted)' }}
+          >
+            <Broom size={14.5} />
+          </button>
 
           <button
             type="button"
@@ -408,7 +408,11 @@ export function ClipboardApp() {
                     itemRefs.current[idx] = el;
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => void handlePaste(item)}
+                  onClick={() => {
+                    if (editingLabelId !== item.id) {
+                      void handlePaste(item);
+                    }
+                  }}
                   className="group relative flex cursor-pointer flex-col gap-1.5 rounded-md border p-2.5 transition-colors"
                   style={{
                     backgroundColor: selected ? 'var(--hub-surface)' : 'transparent',
@@ -416,6 +420,70 @@ export function ClipboardApp() {
                     boxShadow: selected ? 'var(--shadow-card)' : 'none',
                   }}
                 >
+                  {editingLabelId === item.id ? (
+                    <div
+                      className="flex items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Tag size={13} style={{ color: 'var(--hub-accent)' }} />
+                      <input
+                        ref={labelInputRef}
+                        type="text"
+                        value={labelDraft}
+                        maxLength={80}
+                        onChange={(e) => setLabelDraft(e.target.value)}
+                        onBlur={() => void commitLabel()}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void commitLabel();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setEditingLabelId(null);
+                          }
+                        }}
+                        placeholder="Etiket yaz (ör. Sunucu şifresi)…"
+                        className="flex-1 rounded-md border px-2 py-0.5 text-[11.5px] font-medium outline-none"
+                        style={{
+                          backgroundColor: 'var(--hub-bg)',
+                          borderColor: 'var(--hub-accent)',
+                          color: 'var(--hub-ink)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          void commitLabel();
+                        }}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-white"
+                        style={{ backgroundColor: 'var(--hub-accent)' }}
+                      >
+                        <Check size={12.5} />
+                      </button>
+                    </div>
+                  ) : item.label ? (
+                    <div className="flex items-center">
+                      <button
+                        type="button"
+                        title="Etiketi Düzenle"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEditLabel(item);
+                        }}
+                        className="inline-flex max-w-full items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-85"
+                        style={{
+                          backgroundColor: 'var(--hub-accent-soft)',
+                          color: 'var(--hub-accent)',
+                        }}
+                      >
+                        <Tag size={11.5} weight="duotone" className="shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    </div>
+                  ) : null}
+
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       {item.kind === 'color' ? (
@@ -496,6 +564,17 @@ export function ClipboardApp() {
                       </button>
                       <button
                         type="button"
+                        title={item.label ? 'Etiketi Düzenle' : 'Etiket Ekle'}
+                        onClick={() => startEditLabel(item)}
+                        className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                        style={{
+                          color: item.label ? 'var(--hub-accent)' : 'var(--hub-ink-muted)',
+                        }}
+                      >
+                        <Tag size={13.5} weight={item.label ? 'fill' : 'regular'} />
+                      </button>
+                      <button
+                        type="button"
                         title={item.isPinned ? 'Sabitlemeyi Kaldır' : 'Sabitle'}
                         onClick={() => void handleTogglePin(item)}
                         className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
@@ -531,6 +610,19 @@ export function ClipboardApp() {
                         >
                           · Sabitli
                         </span>
+                      )}
+                      {item.isPinned && !item.label && editingLabelId !== item.id && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startEditLabel(item);
+                          }}
+                          className="ml-1 rounded-sm px-1.5 py-0.25 text-[10.5px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                          style={{ color: 'var(--hub-ink-muted)' }}
+                        >
+                          + Etiket ekle
+                        </button>
                       )}
                     </div>
                     <span>{formatRelativeTime(item.updatedAt)}</span>

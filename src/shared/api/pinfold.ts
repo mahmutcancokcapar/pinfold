@@ -100,6 +100,8 @@ export const pinfoldApi = {
   copyClipboardItem: (id: string, autoPaste = false) =>
     invoke<void>('copy_clipboard_item', { id, autoPaste }),
   toggleClipboardPin: (id: string) => invoke<ClipboardItem>('toggle_clipboard_pin', { id }),
+  setClipboardLabel: (id: string, label: string) =>
+    invoke<ClipboardItem>('set_clipboard_label', { id, label }),
   deleteClipboardItem: (id: string) => invoke<void>('delete_clipboard_item', { id }),
   clearClipboardHistory: () => invoke<number>('clear_clipboard_history'),
   convertClipboardToNote: (id: string) => invoke<Note>('convert_clipboard_to_note', { id }),

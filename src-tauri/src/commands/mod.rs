@@ -605,6 +605,18 @@ pub fn toggle_clipboard_pin(
 }
 
 #[tauri::command]
+pub fn set_clipboard_label(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    id: String,
+    label: String,
+) -> AppResult<ClipboardItem> {
+    let item = sessions.active_db()?.set_clipboard_label(&id, &label)?;
+    let _ = app.emit(EVENT_CLIPBOARD_CHANGED, &id);
+    Ok(item)
+}
+
+#[tauri::command]
 pub fn delete_clipboard_item(
     app: AppHandle,
     sessions: State<'_, SessionManager>,

@@ -203,6 +203,7 @@ export interface ClipboardItem {
   kind: ClipboardKind;
   content: string;
   preview: string;
+  label: string;
   imageFile: string | null;
   isPinned: boolean;
   createdAt: string;
