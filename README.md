@@ -23,8 +23,6 @@
     <a href="#kurulum">Kurulum</a>
     &nbsp;·&nbsp;
     <a href="#kisayollar">Kısayollar</a>
-    &nbsp;·&nbsp;
-    <a href="./ARCHITECTURE.md">Geliştirici Dokümantasyonu</a>
   </p>
 </div>
 
@@ -126,6 +124,3 @@ pnpm typecheck && pnpm lint && pnpm build
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
-
-- Mimari, şifreleme detayları, veritabanı şeması ve katkı rehberi için: **[ARCHITECTURE.md](./ARCHITECTURE.md)**
-- Sürüm ve imzalı otomatik güncelleme akışı için: **[RELEASING.md](./RELEASING.md)**
