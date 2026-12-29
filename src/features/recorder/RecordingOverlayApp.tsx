@@ -10,7 +10,7 @@ type LiveStroke =
   | { kind: 'arrow'; color: string; start: Point; end: Point }
   | { kind: 'rect'; color: string; start: Point; end: Point }
   | { kind: 'circle'; color: string; start: Point; end: Point }
-  | { kind: 'censor'; start: Point; end: Point }
+  | { kind: 'censor'; points: Point[] }
   | { kind: 'pen'; color: string; points: Point[] }
   | { kind: 'highlighter'; color: string; points: Point[] }
   | { kind: 'text'; color: string; pos: Point; text: string; fontSize: number }
@@ -54,6 +54,26 @@ function drawArrow(ctx: CanvasRenderingContext2D, start: Point, end: Point, colo
   ctx.restore();
 }
 
+let cachedMosaicPattern: CanvasPattern | null | undefined;
+
+function getMosaicPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (cachedMosaicPattern !== undefined) return cachedMosaicPattern;
+  const tile = document.createElement('canvas');
+  tile.width = 16;
+  tile.height = 16;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return null;
+  tctx.fillStyle = '#1d1b18';
+  tctx.fillRect(0, 0, 16, 16);
+  tctx.fillStyle = '#2d2a25';
+  tctx.fillRect(0, 0, 8, 8);
+  tctx.fillRect(8, 8, 8, 8);
+  tctx.fillStyle = '#24211d';
+  tctx.fillRect(8, 0, 8, 8);
+  cachedMosaicPattern = ctx.createPattern(tile, 'repeat');
+  return cachedMosaicPattern;
+}
+
 function drawStroke(ctx: CanvasRenderingContext2D, item: LiveStroke, now: number) {
   if (item.kind === 'arrow') {
     drawArrow(ctx, item.start, item.end, item.color);
@@ -75,13 +95,33 @@ function drawStroke(ctx: CanvasRenderingContext2D, item: LiveStroke, now: number
     ctx.stroke();
     ctx.restore();
   } else if (item.kind === 'censor') {
-    const r = normalizeRect(item.start, item.end);
+    if (item.points.length === 0) return;
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 17, 15, 0.96)';
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    const pattern = getMosaicPattern(ctx);
+    ctx.strokeStyle = pattern ?? '#1d1b18';
+    ctx.fillStyle = pattern ?? '#1d1b18';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (item.points.length === 1) {
+      const p = item.points[0];
+      if (p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      const first = item.points[0];
+      if (first) {
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < item.points.length; i += 1) {
+          const p = item.points[i];
+          if (p) ctx.lineTo(p.x, p.y);
+        }
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   } else if (item.kind === 'text') {
     ctx.save();
@@ -135,6 +175,8 @@ function importInitialAnnotations(json: string | null | undefined): LiveStroke[]
         result.push({ kind: 'rect', color: ann.color, start: ann.start, end: ann.end });
       } else if (ann.type === 'circle') {
         result.push({ kind: 'circle', color: ann.color, start: ann.start, end: ann.end });
+      } else if (ann.type === 'blur') {
+        result.push({ kind: 'censor', points: ann.points });
       } else if (ann.type === 'pen') {
         result.push({ kind: 'pen', color: ann.color, points: ann.points });
       } else if (ann.type === 'highlighter') {
@@ -291,7 +333,7 @@ export function RecordingOverlayApp() {
       } else if (tool === 'circle') {
         draftRef.current = { kind: 'circle', color, start: pt, end: pt };
       } else if (tool === 'censor') {
-        draftRef.current = { kind: 'censor', start: pt, end: pt };
+        draftRef.current = { kind: 'censor', points: [pt] };
       } else if (tool === 'pen') {
         draftRef.current = { kind: 'pen', color, points: [pt] };
       } else if (tool === 'highlighter') {
@@ -305,14 +347,14 @@ export function RecordingOverlayApp() {
     const draft = draftRef.current;
     if (!draft) return;
     const pt = { x: event.clientX, y: event.clientY };
-    if (
-      draft.kind === 'arrow' ||
-      draft.kind === 'rect' ||
-      draft.kind === 'circle' ||
+    if (draft.kind === 'arrow' || draft.kind === 'rect' || draft.kind === 'circle') {
+      draftRef.current = { ...draft, end: pt };
+    } else if (
+      draft.kind === 'pen' ||
+      draft.kind === 'highlighter' ||
+      draft.kind === 'laser' ||
       draft.kind === 'censor'
     ) {
-      draftRef.current = { ...draft, end: pt };
-    } else if (draft.kind === 'pen' || draft.kind === 'highlighter' || draft.kind === 'laser') {
       draft.points.push(pt);
     }
   }, []);
@@ -343,7 +385,7 @@ export function RecordingOverlayApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [status?.drawMode]);
 
-  const drawCursor = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='${encodeURIComponent(color)}' stroke='%23ffffff' stroke-width='1.75'/%3E%3C/svg%3E") 8 8, default`;
+  const drawCursor = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='3' fill='${encodeURIComponent(color)}' stroke='%23ffffff' stroke-width='1.25'/%3E%3C/svg%3E") 5 5, default`;
 
   return (
     <div className="h-full w-full overflow-hidden bg-transparent select-none">

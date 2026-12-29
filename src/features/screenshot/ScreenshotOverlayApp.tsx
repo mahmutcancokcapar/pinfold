@@ -279,7 +279,6 @@ export function ScreenshotOverlayApp() {
       const physW = Math.max(64, Math.round(selection.w * scaleX)) & ~1;
       const physH = Math.max(64, Math.round(selection.h * scaleY)) & ~1;
 
-      const staticAnnotations = annotations.filter((a) => a.type !== 'blur');
       void pinfoldApi.startScreenRecording({
         x: physX,
         y: physY,
@@ -290,8 +289,7 @@ export function ScreenshotOverlayApp() {
         showClicks,
         recordMic,
         recordSystemAudio,
-        initialAnnotationsJson:
-          staticAnnotations.length > 0 ? JSON.stringify(staticAnnotations) : null,
+        initialAnnotationsJson: annotations.length > 0 ? JSON.stringify(annotations) : null,
       });
       return;
     }

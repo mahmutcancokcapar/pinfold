@@ -123,11 +123,11 @@ unsafe fn run_encode_loop(
     video_out.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
     video_out.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
     let bitrate = if width * height > 1920 * 1080 {
-        10_000_000
+        14_000_000
     } else if fps >= 60 {
-        8_000_000
+        12_000_000
     } else {
-        5_000_000
+        8_000_000
     };
     video_out.SetUINT32(&MF_MT_AVG_BITRATE, bitrate)?;
     video_out.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)?;
