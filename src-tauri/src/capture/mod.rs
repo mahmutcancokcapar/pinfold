@@ -127,7 +127,7 @@ pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
         .map_err(|e| PinfoldError::Window(format!("Ekran bilgisi alınamadı: {}", e)))?;
     let monitor = monitors
         .iter()
-        .find(|m| m.is_primary())
+        .find(|m| m.is_primary().unwrap_or(false))
         .or_else(|| monitors.first())
         .ok_or_else(|| PinfoldError::Window("Yakalanacak ekran bulunamadı.".to_string()))?;
 
