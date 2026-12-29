@@ -10,7 +10,8 @@ use crate::db::Database;
 use crate::domain::error::{AppResult, PinfoldError};
 use crate::domain::models::NoteAttachment;
 
-const MAX_ATTACHMENT_BYTES: usize = 15 * 1024 * 1024;
+const MAX_IMAGE_ATTACHMENT_BYTES: usize = 15 * 1024 * 1024;
+const MAX_VIDEO_ATTACHMENT_BYTES: usize = 100 * 1024 * 1024;
 
 fn extension_for_mime(mime: &str) -> AppResult<&'static str> {
     match mime.to_ascii_lowercase().as_str() {
@@ -18,8 +19,9 @@ fn extension_for_mime(mime: &str) -> AppResult<&'static str> {
         "image/jpeg" | "image/jpg" => Ok("jpg"),
         "image/webp" => Ok("webp"),
         "image/gif" => Ok("gif"),
+        "video/mp4" => Ok("mp4"),
         _ => Err(PinfoldError::Validation(format!(
-            "Desteklenmeyen görsel biçimi: {}",
+            "Desteklenmeyen medya biçimi: {}",
             mime
         ))),
     }
@@ -39,13 +41,17 @@ impl Database {
         mime_type: &str,
         bytes: &[u8],
     ) -> AppResult<NoteAttachment> {
-        if bytes.is_empty() || bytes.len() > MAX_ATTACHMENT_BYTES {
+        let ext = extension_for_mime(mime_type)?;
+        let max_bytes = if ext == "mp4" {
+            MAX_VIDEO_ATTACHMENT_BYTES
+        } else {
+            MAX_IMAGE_ATTACHMENT_BYTES
+        };
+        if bytes.is_empty() || bytes.len() > max_bytes {
             return Err(PinfoldError::Validation(
-                "Görsel boyutu 15 MB sınırını aşıyor veya boş.".to_string(),
+                "Ek dosya boyutu izin verilen sınırı aşıyor veya boş.".to_string(),
             ));
         }
-
-        let ext = extension_for_mime(mime_type)?;
         let hash = sha256_hex(bytes);
         let file_name = if self.vault_key().is_some() {
             format!("{}.{}.enc", hash, ext)
@@ -150,6 +156,8 @@ impl Database {
             "image/webp"
         } else if file_name.contains(".gif") {
             "image/gif"
+        } else if file_name.contains(".mp4") {
+            "video/mp4"
         } else {
             "application/octet-stream"
         };

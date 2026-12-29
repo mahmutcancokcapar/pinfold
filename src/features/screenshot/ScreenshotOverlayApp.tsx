@@ -3,16 +3,25 @@ import {
   ArrowCounterClockwise,
   ArrowUpRight,
   ArrowsOut,
+  Camera,
   Check,
   Copy,
   Crop,
   Cursor,
+  CursorClick,
   EyeSlash,
   Highlighter,
+  Microphone,
+  MicrophoneSlash,
   PencilSimple,
+  Record,
+  SpeakerHigh,
+  SpeakerSlash,
   Square,
+  Target,
   TextT,
   Trash,
+  VideoCamera,
   X,
 } from '@phosphor-icons/react';
 
@@ -66,6 +75,14 @@ export function ScreenshotOverlayApp() {
   const [textDraft, setTextDraft] = useState('');
   const [textFontSize, setTextFontSize] = useState(18);
   const [committing, setCommitting] = useState(false);
+  const [captureMode, setCaptureMode] = useState<'photo' | 'video'>('photo');
+  const [showCursor, setShowCursor] = useState(true);
+  const [showClicks, setShowClicks] = useState(true);
+  const [recordMic, setRecordMic] = useState(false);
+  const [recordSystemAudio, setRecordSystemAudio] = useState(true);
+  const [fps, setFps] = useState<30 | 60>(30);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -242,6 +259,52 @@ export function ScreenshotOverlayApp() {
     }
   }, [committing, renderCroppedPngBytes]);
 
+  const beginVideoCountdown = useCallback(() => {
+    if (!selection || selection.w < 32 || selection.h < 32 || countdown !== null) return;
+    setSelectedIndex(null);
+    setCountdown(3);
+  }, [countdown, selection]);
+
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown === 0) {
+      setCountdown(null);
+      const img = imageRef.current;
+      if (!img || !selection) return;
+      const scaleX = img.naturalWidth / window.innerWidth;
+      const scaleY = img.naturalHeight / window.innerHeight;
+      const physX = Math.max(0, Math.round(selection.x * scaleX));
+      const physY = Math.max(0, Math.round(selection.y * scaleY));
+      const physW = Math.max(64, Math.round(selection.w * scaleX)) & ~1;
+      const physH = Math.max(64, Math.round(selection.h * scaleY)) & ~1;
+
+      const staticAnnotations = annotations.filter((a) => a.type !== 'blur');
+      void pinfoldApi.startScreenRecording({
+        x: physX,
+        y: physY,
+        width: physW,
+        height: physH,
+        fps,
+        showCursor,
+        showClicks,
+        recordMic,
+        recordSystemAudio,
+        initialAnnotationsJson:
+          staticAnnotations.length > 0 ? JSON.stringify(staticAnnotations) : null,
+      });
+      return;
+    }
+
+    countdownTimerRef.current = window.setTimeout(() => {
+      setCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 850);
+    return () => {
+      if (countdownTimerRef.current !== null) {
+        window.clearTimeout(countdownTimerRef.current);
+      }
+    };
+  }, [annotations, countdown, fps, recordMic, recordSystemAudio, selection, showClicks, showCursor]);
+
   const handleDeleteSelected = useCallback(() => {
     if (selectedIndex === null) return;
     setAnnotations((prev) => prev.filter((_, idx) => idx !== selectedIndex));
@@ -253,7 +316,9 @@ export function ScreenshotOverlayApp() {
       if (textInputPos) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (selectedIndex !== null) {
+        if (countdown !== null) {
+          setCountdown(null);
+        } else if (selectedIndex !== null) {
           setSelectedIndex(null);
         } else {
           void pinfoldApi.cancelScreenshotOverlay();
@@ -269,18 +334,23 @@ export function ScreenshotOverlayApp() {
         (event.ctrlKey || event.metaKey) &&
         event.key.toLowerCase() === 'c' &&
         phase === 'annotating' &&
+        captureMode === 'photo' &&
         selection
       ) {
         event.preventDefault();
         void handleCopyOnly();
       } else if (event.key === 'Enter' && phase === 'annotating' && selection) {
         event.preventDefault();
-        void handleCommit();
+        if (captureMode === 'video') {
+          beginVideoCountdown();
+        } else {
+          void handleCommit();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCommit, handleCopyOnly, handleDeleteSelected, phase, selectedIndex, selection, textInputPos]);
+  }, [beginVideoCountdown, captureMode, countdown, handleCommit, handleCopyOnly, handleDeleteSelected, phase, selectedIndex, selection, textInputPos]);
 
   const findTopAnnotationAt = useCallback(
     (pt: Point): number | null => {
@@ -703,9 +773,31 @@ export function ScreenshotOverlayApp() {
         />
       )}
 
-      {phase === 'annotating' && selection && (
+      {countdown !== null && countdown > 0 && selection && (
         <div
-          className="fixed z-20 flex flex-wrap items-center gap-1.5 rounded-md border px-2.5 py-1.5"
+          className="pointer-events-none fixed z-40 flex items-center justify-center"
+          style={{
+            left: selection.x,
+            top: selection.y,
+            width: selection.w,
+            height: selection.h,
+          }}
+        >
+          <div
+            className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-400 text-4xl font-bold text-white"
+            style={{
+              backgroundColor: 'rgba(20, 18, 15, 0.84)',
+              boxShadow: '0 12px 36px rgba(0,0,0,0.55)',
+            }}
+          >
+            {countdown}
+          </div>
+        </div>
+      )}
+
+      {phase === 'annotating' && selection && countdown === null && (
+        <div
+          className="fixed z-20 flex flex-col gap-1.5 rounded-md border px-2.5 py-1.5"
           style={{
             top: toolbarTop,
             left: toolbarLeft,
@@ -715,109 +807,224 @@ export function ScreenshotOverlayApp() {
             boxShadow: '0 12px 32px rgba(0,0,0,0.48)',
           }}
         >
-          {toolButtons.map((item) => {
-            const Icon = item.icon;
-            const active = tool === item.id;
-            return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center rounded-md border border-white/12 bg-black/30 p-0.5">
               <button
-                key={item.id}
                 type="button"
-                title={item.label}
-                onClick={() => setTool(item.id)}
-                className="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+                onClick={() => setCaptureMode('photo')}
+                className="inline-flex h-7 items-center gap-1 rounded-[4px] px-2 text-[11px] font-semibold transition-colors"
                 style={{
-                  backgroundColor: active ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
-                  color: active ? '#fcd34d' : '#d6d3cd',
+                  backgroundColor:
+                    captureMode === 'photo' ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
+                  color: captureMode === 'photo' ? '#fcd34d' : '#a8a29e',
                 }}
               >
-                <Icon size={15} />
+                <Camera size={13.5} />
+                <span>Fotoğraf</span>
               </button>
-            );
-          })}
-
-          <div className="mx-1 h-5 w-px bg-white/15" />
-
-          <div className="flex items-center gap-1.5 px-1">
-            {COLORS.map((c) => (
               <button
-                key={c.hex}
                 type="button"
-                title={c.label}
-                onClick={() => handleSelectColor(c.hex)}
-                className="h-4 w-4 rounded-full transition-transform hover:scale-115"
+                onClick={() => setCaptureMode('video')}
+                className="inline-flex h-7 items-center gap-1 rounded-[4px] px-2 text-[11px] font-semibold transition-colors"
                 style={{
-                  backgroundColor: c.hex,
-                  boxShadow: color === c.hex ? '0 0 0 2px #1c1a17, 0 0 0 3.5px #f5f2eb' : 'none',
+                  backgroundColor:
+                    captureMode === 'video' ? 'rgba(239, 68, 68, 0.28)' : 'transparent',
+                  color: captureMode === 'video' ? '#fca5a5' : '#a8a29e',
                 }}
-              />
-            ))}
-          </div>
+              >
+                <VideoCamera size={13.5} />
+                <span>Video</span>
+              </button>
+            </div>
 
-          <div className="mx-1 h-5 w-px bg-white/15" />
+            <div className="mx-0.5 h-5 w-px bg-white/15" />
 
-          {selectedIndex !== null && (
+            {toolButtons.map((item) => {
+              const Icon = item.icon;
+              const active = tool === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  onClick={() => setTool(item.id)}
+                  className="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+                  style={{
+                    backgroundColor: active ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
+                    color: active ? '#fcd34d' : '#d6d3cd',
+                  }}
+                >
+                  <Icon size={15} />
+                </button>
+              );
+            })}
+
+            <div className="mx-0.5 h-5 w-px bg-white/15" />
+
+            <div className="flex items-center gap-1.5 px-1">
+              {COLORS.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  title={c.label}
+                  onClick={() => handleSelectColor(c.hex)}
+                  className="h-4 w-4 rounded-full transition-transform hover:scale-115"
+                  style={{
+                    backgroundColor: c.hex,
+                    boxShadow: color === c.hex ? '0 0 0 2px #1c1a17, 0 0 0 3.5px #f5f2eb' : 'none',
+                  }}
+                />
+              ))}
+            </div>
+
+            <div className="mx-0.5 h-5 w-px bg-white/15" />
+
+            {selectedIndex !== null && (
+              <button
+                type="button"
+                title="Seçili Öğeyi Sil (Delete)"
+                onClick={handleDeleteSelected}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-red-400 hover:bg-red-500/15"
+              >
+                <Trash size={15} />
+              </button>
+            )}
+
             <button
               type="button"
-              title="Seçili Öğeyi Sil (Delete)"
-              onClick={handleDeleteSelected}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-red-400 hover:bg-red-500/15"
+              title="Geri Al (Ctrl+Z)"
+              disabled={annotations.length === 0}
+              onClick={() => {
+                setAnnotations((prev) => prev.slice(0, -1));
+                setSelectedIndex(null);
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10 disabled:opacity-35"
             >
-              <Trash size={15} />
+              <ArrowCounterClockwise size={15.5} />
             </button>
+
+            <button
+              type="button"
+              title="Bölgeyi Yeniden Seç"
+              onClick={handleReselect}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
+            >
+              <Crop size={15} />
+            </button>
+
+            <button
+              type="button"
+              title="İptal (Esc)"
+              onClick={() => void pinfoldApi.cancelScreenshotOverlay()}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
+            >
+              <X size={15} />
+            </button>
+
+            {captureMode === 'photo' ? (
+              <>
+                <button
+                  type="button"
+                  title="Panoya Kopyala (Ctrl+C)"
+                  disabled={committing}
+                  onClick={() => void handleCopyOnly()}
+                  className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-neutral-100 transition-colors hover:bg-white/18 disabled:opacity-50"
+                >
+                  <Copy size={14} />
+                  <span>Panoya Kopyala</span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Panoya Kopyala ve Nota Kaydet (Enter)"
+                  disabled={committing}
+                  onClick={() => void handleCommit()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
+                >
+                  <Check size={14} />
+                  <span>{committing ? 'Kaydediliyor…' : 'Panoya Kopyala ve Nota Kaydet'}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                title="Ekran Videosu Kaydını Başlat (Enter)"
+                onClick={beginVideoCountdown}
+                className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-red-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-red-500"
+              >
+                <Record size={14} weight="fill" />
+                <span>Kaydı Başlat</span>
+              </button>
+            )}
+          </div>
+
+          {captureMode === 'video' && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setShowCursor((v) => !v)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition-colors"
+                style={{
+                  borderColor: showCursor ? 'rgba(245, 158, 11, 0.5)' : 'rgba(255,255,255,0.12)',
+                  backgroundColor: showCursor ? 'rgba(245, 158, 11, 0.18)' : 'transparent',
+                  color: showCursor ? '#fcd34d' : '#a8a29e',
+                }}
+              >
+                <CursorClick size={13} />
+                <span>İmleç: {showCursor ? 'Açık' : 'Kapalı'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowClicks((v) => !v)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition-colors"
+                style={{
+                  borderColor: showClicks ? 'rgba(245, 158, 11, 0.5)' : 'rgba(255,255,255,0.12)',
+                  backgroundColor: showClicks ? 'rgba(245, 158, 11, 0.18)' : 'transparent',
+                  color: showClicks ? '#fcd34d' : '#a8a29e',
+                }}
+              >
+                <Target size={13} />
+                <span>Tıklama Efekti: {showClicks ? 'Açık' : 'Kapalı'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRecordMic((v) => !v)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition-colors"
+                style={{
+                  borderColor: recordMic ? 'rgba(34, 197, 94, 0.5)' : 'rgba(255,255,255,0.12)',
+                  backgroundColor: recordMic ? 'rgba(34, 197, 94, 0.18)' : 'transparent',
+                  color: recordMic ? '#86efac' : '#a8a29e',
+                }}
+              >
+                {recordMic ? <Microphone size={13} /> : <MicrophoneSlash size={13} />}
+                <span>Mikrofon: {recordMic ? 'Açık' : 'Kapalı'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRecordSystemAudio((v) => !v)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition-colors"
+                style={{
+                  borderColor: recordSystemAudio ? 'rgba(34, 197, 94, 0.5)' : 'rgba(255,255,255,0.12)',
+                  backgroundColor: recordSystemAudio ? 'rgba(34, 197, 94, 0.18)' : 'transparent',
+                  color: recordSystemAudio ? '#86efac' : '#a8a29e',
+                }}
+              >
+                {recordSystemAudio ? <SpeakerHigh size={13} /> : <SpeakerSlash size={13} />}
+                <span>Sistem Sesi: {recordSystemAudio ? 'Açık' : 'Kapalı'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFps((prev) => (prev === 30 ? 60 : 30))}
+                className="inline-flex h-7 items-center rounded-md border border-white/12 px-2 font-mono font-semibold text-neutral-200 hover:bg-white/10"
+              >
+                {fps} FPS
+              </button>
+            </div>
           )}
-
-          <button
-            type="button"
-            title="Geri Al (Ctrl+Z)"
-            disabled={annotations.length === 0}
-            onClick={() => {
-              setAnnotations((prev) => prev.slice(0, -1));
-              setSelectedIndex(null);
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10 disabled:opacity-35"
-          >
-            <ArrowCounterClockwise size={15.5} />
-          </button>
-
-          <button
-            type="button"
-            title="Bölgeyi Yeniden Seç"
-            onClick={handleReselect}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
-          >
-            <Crop size={15} />
-          </button>
-
-          <button
-            type="button"
-            title="İptal (Esc)"
-            onClick={() => void pinfoldApi.cancelScreenshotOverlay()}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-300 hover:bg-white/10"
-          >
-            <X size={15} />
-          </button>
-
-          <button
-            type="button"
-            title="Panoya Kopyala (Ctrl+C)"
-            disabled={committing}
-            onClick={() => void handleCopyOnly()}
-            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-neutral-100 transition-colors hover:bg-white/18 disabled:opacity-50"
-          >
-            <Copy size={14} />
-            <span>Panoya Kopyala</span>
-          </button>
-
-          <button
-            type="button"
-            title="Panoya Kopyala ve Nota Kaydet (Enter)"
-            disabled={committing}
-            onClick={() => void handleCommit()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
-          >
-            <Check size={14} />
-            <span>{committing ? 'Kaydediliyor…' : 'Panoya Kopyala ve Nota Kaydet'}</span>
-          </button>
         </div>
       )}
     </div>

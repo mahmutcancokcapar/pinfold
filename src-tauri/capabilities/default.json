@@ -2,7 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Core capabilities for Pinfold Hub and sticky note windows",
-  "windows": ["hub", "note-*", "quick-capture", "screenshot-overlay", "image-viewer", "clipboard"],
+  "windows": [
+    "hub",
+    "note-*",
+    "quick-capture",
+    "screenshot-overlay",
+    "image-viewer",
+    "clipboard",
+    "recording-overlay",
+    "recording-controls",
+    "video-preview"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

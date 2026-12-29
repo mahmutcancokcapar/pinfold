@@ -13,6 +13,9 @@ pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const SCREENSHOT_OVERLAY_LABEL: &str = "screenshot-overlay";
 pub const IMAGE_VIEWER_LABEL: &str = "image-viewer";
 pub const CLIPBOARD_WINDOW_LABEL: &str = "clipboard";
+pub const RECORDING_OVERLAY_LABEL: &str = "recording-overlay";
+pub const RECORDING_CONTROLS_LABEL: &str = "recording-controls";
+pub const VIDEO_PREVIEW_LABEL: &str = "video-preview";
 pub const EVENT_NOTES_CHANGED: &str = "pinfold:notes-changed";
 const COLLAPSED_HEIGHT: f64 = 40.0;
 
@@ -51,6 +54,34 @@ fn apply_os_opacity(window: &tauri::WebviewWindow, opacity: f64) {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn apply_os_opacity(_window: &tauri::WebviewWindow, _opacity: f64) {}
+
+#[cfg(target_os = "windows")]
+pub fn exclude_window_from_capture(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE};
+
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe {
+            let _ = SetWindowDisplayAffinity(HWND(hwnd.0), WDA_EXCLUDEFROMCAPTURE);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn exclude_window_from_capture(window: &tauri::WebviewWindow) {
+    if let Ok(ns_win) = window.ns_window() {
+        if !ns_win.is_null() {
+            unsafe {
+                let obj = &*(ns_win as *const objc2::runtime::AnyObject);
+                let sharing_none: usize = 0;
+                let _: () = objc2::msg_send![obj, setSharingType: sharing_none];
+            }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn exclude_window_from_capture(_window: &tauri::WebviewWindow) {}
 
 pub fn note_window_label(note_id: &str) -> String {
     format!("note-{}", note_id)
@@ -718,6 +749,123 @@ pub fn restore_open_notes(app: &AppHandle, db: &Database) {
         for note in open_notes {
             let _ = open_or_focus_note_window(app, db, &note);
         }
+    }
+}
+
+pub fn open_recording_windows(app: &AppHandle) -> AppResult<()> {
+    close_recording_windows(app);
+
+    let monitors = collect_monitor_rects(app);
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    });
+
+    let overlay = WebviewWindowBuilder::new(
+        app,
+        RECORDING_OVERLAY_LABEL,
+        WebviewUrl::App("recording-overlay.html".into()),
+    )
+    .title("Pinfold Kayıt Katmanı")
+    .position(primary.x as f64, primary.y as f64)
+    .inner_size(primary.width as f64, primary.height as f64)
+    .decorations(false)
+    .transparent(true)
+    .resizable(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .shadow(false)
+    .build()
+    .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    let _ = overlay.set_ignore_cursor_events(true);
+
+    let bar_w = 560;
+    let bar_h = 56;
+    let bar_x = primary.x + (primary.width - bar_w) / 2;
+    let bar_y = primary.y + primary.height - bar_h - 48;
+
+    let controls = WebviewWindowBuilder::new(
+        app,
+        RECORDING_CONTROLS_LABEL,
+        WebviewUrl::App("recording-controls.html".into()),
+    )
+    .title("Pinfold Kayıt Kontrolleri")
+    .position(bar_x as f64, bar_y as f64)
+    .inner_size(bar_w as f64, bar_h as f64)
+    .decorations(false)
+    .transparent(true)
+    .resizable(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .shadow(false)
+    .build()
+    .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    exclude_window_from_capture(&controls);
+    Ok(())
+}
+
+pub fn set_recording_overlay_interactive(app: &AppHandle, interactive: bool) -> AppResult<()> {
+    if let Some(overlay) = app.get_webview_window(RECORDING_OVERLAY_LABEL) {
+        overlay
+            .set_ignore_cursor_events(!interactive)
+            .map_err(|e| PinfoldError::Window(e.to_string()))?;
+        if interactive {
+            let _ = overlay.set_focus();
+        }
+    }
+    Ok(())
+}
+
+pub fn close_recording_windows(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(RECORDING_OVERLAY_LABEL) {
+        let _ = w.close();
+    }
+    if let Some(w) = app.get_webview_window(RECORDING_CONTROLS_LABEL) {
+        let _ = w.close();
+    }
+}
+
+pub fn open_video_preview_window(app: &AppHandle) -> AppResult<()> {
+    close_video_preview_window(app);
+
+    let monitors = collect_monitor_rects(app);
+    let primary = monitors.first().copied().unwrap_or(Rect {
+        x: 0,
+        y: 0,
+        width: 1440,
+        height: 900,
+    });
+    let width = 760;
+    let height = 560;
+    let x = primary.x + (primary.width - width) / 2;
+    let y = primary.y + (primary.height - height) / 2;
+
+    let _window = WebviewWindowBuilder::new(
+        app,
+        VIDEO_PREVIEW_LABEL,
+        WebviewUrl::App("video-preview.html".into()),
+    )
+    .title("Pinfold Video Önizleme")
+    .position(x as f64, y as f64)
+    .inner_size(width as f64, height as f64)
+    .min_inner_size(520.0, 420.0)
+    .decorations(false)
+    .shadow(true)
+    .resizable(true)
+    .visible(false)
+    .build()
+    .map_err(|e| PinfoldError::Window(e.to_string()))?;
+
+    Ok(())
+}
+
+pub fn close_video_preview_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(VIDEO_PREVIEW_LABEL) {
+        let _ = w.close();
     }
 }
 

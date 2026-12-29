@@ -14,6 +14,10 @@ use crate::domain::models::{
     NoteAttachment, NoteReminder, NoteRevision, PinSetupResult, ReminderWithNote, TagSummary,
     UpdateNoteInput, UpdateSettingsInput, UpsertReminderInput,
 };
+use crate::recorder::{
+    PendingVideoPayload, RecorderState, RecordingConfig, RecordingStatusPayload,
+    EVENT_RECORDING_DRAW_COMMAND,
+};
 use crate::scheduler;
 use crate::session::SessionManager;
 use crate::shortcuts;
@@ -76,7 +80,11 @@ pub fn logout_account(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     pending: State<'_, PendingCaptureState>,
+    recorder: State<'_, RecorderState>,
 ) -> AppResult<()> {
+    let _ = recorder.cancel();
+    windows::close_recording_windows(&app);
+    windows::close_video_preview_window(&app);
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
     let _ = windows::close_screenshot_overlay_window(&app);
@@ -118,8 +126,12 @@ pub fn delete_current_account(
     app: AppHandle,
     sessions: State<'_, SessionManager>,
     pending: State<'_, PendingCaptureState>,
+    recorder: State<'_, RecorderState>,
     password: String,
 ) -> AppResult<()> {
+    let _ = recorder.cancel();
+    windows::close_recording_windows(&app);
+    windows::close_video_preview_window(&app);
     windows::close_all_note_windows(&app);
     let _ = windows::close_quick_capture_window(&app);
     let _ = windows::close_screenshot_overlay_window(&app);
@@ -835,4 +847,158 @@ pub fn launch_uninstaller(app: AppHandle) -> AppResult<()> {
             "Otomatik kaldırıcı yalnızca Windows'ta desteklenir.".to_string(),
         ))
     }
+}
+
+#[tauri::command]
+pub async fn start_screen_recording(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    pending: State<'_, PendingCaptureState>,
+    recorder: State<'_, RecorderState>,
+    config: RecordingConfig,
+) -> AppResult<()> {
+    let _ = sessions.active_db()?;
+    pending.clear();
+    let _ = windows::close_screenshot_overlay_window(&app);
+    recorder.start(&app, config)?;
+    windows::open_recording_windows(&app)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_recording_status(recorder: State<'_, RecorderState>) -> Option<RecordingStatusPayload> {
+    recorder.get_status()
+}
+
+#[tauri::command]
+pub fn pause_screen_recording(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+) -> AppResult<RecordingStatusPayload> {
+    recorder.set_paused(&app, true)
+}
+
+#[tauri::command]
+pub fn resume_screen_recording(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+) -> AppResult<RecordingStatusPayload> {
+    recorder.set_paused(&app, false)
+}
+
+#[tauri::command]
+pub async fn stop_screen_recording(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+) -> AppResult<PendingVideoPayload> {
+    windows::close_recording_windows(&app);
+    let payload = recorder.stop()?;
+    windows::open_video_preview_window(&app)?;
+    Ok(payload)
+}
+
+#[tauri::command]
+pub fn cancel_screen_recording(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+) -> AppResult<()> {
+    windows::close_recording_windows(&app);
+    windows::close_video_preview_window(&app);
+    recorder.cancel()
+}
+
+#[tauri::command]
+pub fn set_recording_draw_mode(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+    enabled: bool,
+) -> AppResult<RecordingStatusPayload> {
+    windows::set_recording_overlay_interactive(&app, enabled)?;
+    recorder.set_draw_mode(&app, enabled)
+}
+
+#[tauri::command]
+pub fn set_recording_mic_muted(
+    app: AppHandle,
+    recorder: State<'_, RecorderState>,
+    muted: bool,
+) -> AppResult<RecordingStatusPayload> {
+    recorder.set_mic_muted(&app, muted)
+}
+
+#[tauri::command]
+pub fn emit_recording_draw_command(app: AppHandle, command: String) -> AppResult<()> {
+    let _ = app.emit(EVENT_RECORDING_DRAW_COMMAND, command);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_pending_video(recorder: State<'_, RecorderState>) -> Option<PendingVideoPayload> {
+    recorder.get_pending_video()
+}
+
+#[tauri::command]
+pub fn save_recorded_video(
+    recorder: State<'_, RecorderState>,
+    dest_path: String,
+) -> AppResult<()> {
+    let pending = recorder
+        .get_pending_video()
+        .ok_or_else(|| PinfoldError::NotFound("Kaydedilecek video bulunamadı.".to_string()))?;
+    std::fs::copy(&pending.file_path, &dest_path)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn attach_recorded_video_to_note(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    recorder: State<'_, RecorderState>,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
+    let bytes = recorder
+        .get_pending_video_bytes()
+        .ok_or_else(|| PinfoldError::NotFound("Kaydedilecek video bulunamadı.".to_string()))?;
+
+    let title = format!(
+        "Ekran Kaydı — {}",
+        chrono::Local::now().format("%d.%m.%Y %H:%M")
+    );
+    let note = db.create_note(CreateNoteInput {
+        title: Some(title),
+        content_text: Some("Ekran kaydı (MP4)".to_string()),
+        editor_mode: Some(crate::domain::models::EditorMode::Rich),
+        open_window: Some(true),
+        ..Default::default()
+    })?;
+
+    let attachment = db.save_attachment(&note.id, "video/mp4", &bytes)?;
+    let src = capture::media_url_for_attachment(&attachment.file_name);
+    let doc = serde_json::json!({
+        "type": "doc",
+        "content": [
+            { "type": "video", "attrs": { "src": src } },
+            { "type": "paragraph" }
+        ]
+    });
+
+    let updated = db.update_note(UpdateNoteInput {
+        id: note.id.clone(),
+        content_json: Some(doc.to_string()),
+        content_text: Some("Ekran kaydı (MP4)".to_string()),
+        ..Default::default()
+    })?;
+
+    recorder.clear_pending_video();
+    windows::close_video_preview_window(&app);
+    let _ = windows::open_or_focus_note_window(&app, &db, &updated);
+    let _ = app.emit(EVENT_NOTES_CHANGED, &updated.id);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn close_video_preview(app: AppHandle, recorder: State<'_, RecorderState>) -> AppResult<()> {
+    recorder.clear_pending_video();
+    windows::close_video_preview_window(&app);
+    Ok(())
 }

@@ -5,6 +5,7 @@ mod clipboard;
 mod commands;
 mod db;
 mod domain;
+mod recorder;
 mod scheduler;
 mod security;
 mod session;
@@ -19,7 +20,68 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::capture::{PendingCaptureState, PENDING_SCREENSHOT_KEY};
 use crate::clipboard::ClipboardWatcherState;
+use crate::recorder::{RecorderState, PENDING_VIDEO_KEY};
 use crate::session::SessionManager;
+
+fn parse_byte_range(header: &str, total: usize) -> Option<(usize, usize)> {
+    if total == 0 {
+        return None;
+    }
+    let spec = header.strip_prefix("bytes=")?.split(',').next()?.trim();
+    let (start_str, end_str) = spec.split_once('-')?;
+    if start_str.is_empty() {
+        let suffix = end_str.parse::<usize>().ok()?;
+        let start = total.saturating_sub(suffix);
+        return Some((start, total - 1));
+    }
+    let start = start_str.parse::<usize>().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if end_str.is_empty() {
+        total - 1
+    } else {
+        end_str.parse::<usize>().ok()?.min(total - 1)
+    };
+    if start > end {
+        return None;
+    }
+    Some((start, end))
+}
+
+fn build_media_response(
+    bytes: Vec<u8>,
+    mime: &str,
+    cache_control: &str,
+    range_header: Option<&str>,
+) -> Response<Vec<u8>> {
+    let total = bytes.len();
+    if let Some(range) = range_header {
+        if let Some((start, end)) = parse_byte_range(range, total) {
+            let slice = bytes[start..=end].to_vec();
+            return Response::builder()
+                .status(206)
+                .header("Content-Type", mime)
+                .header("Accept-Ranges", "bytes")
+                .header("Content-Range", format!("bytes {}-{}/{}", start, end, total))
+                .header("Content-Length", slice.len().to_string())
+                .header("Cache-Control", cache_control)
+                .header("Access-Control-Allow-Origin", "*")
+                .body(slice)
+                .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap());
+        }
+    }
+
+    Response::builder()
+        .status(200)
+        .header("Content-Type", mime)
+        .header("Accept-Ranges", "bytes")
+        .header("Content-Length", total.to_string())
+        .header("Cache-Control", cache_control)
+        .header("Access-Control-Allow-Origin", "*")
+        .body(bytes)
+        .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,16 +90,38 @@ pub fn run() {
     tauri::Builder::default()
         .register_uri_scheme_protocol("pinfold-media", |ctx, request| {
             let file_name = request.uri().path().trim_start_matches('/');
+            let range_header = request
+                .headers()
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string);
+
             if file_name == PENDING_SCREENSHOT_KEY {
                 let pending = ctx.app_handle().state::<PendingCaptureState>();
                 return match pending.get_png_bytes() {
-                    Some(bytes) => Response::builder()
-                        .status(200)
-                        .header("Content-Type", "image/png")
-                        .header("Cache-Control", "no-store")
+                    Some(bytes) => build_media_response(
+                        bytes,
+                        "image/png",
+                        "no-store",
+                        range_header.as_deref(),
+                    ),
+                    None => Response::builder()
+                        .status(404)
                         .header("Access-Control-Allow-Origin", "*")
-                        .body(bytes)
-                        .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap()),
+                        .body(Vec::new())
+                        .unwrap_or_else(|_| Response::new(Vec::new())),
+                };
+            }
+
+            if file_name == PENDING_VIDEO_KEY {
+                let rec = ctx.app_handle().state::<RecorderState>();
+                return match rec.get_pending_video_bytes() {
+                    Some(bytes) => build_media_response(
+                        bytes,
+                        "video/mp4",
+                        "no-store",
+                        range_header.as_deref(),
+                    ),
                     None => Response::builder()
                         .status(404)
                         .header("Access-Control-Allow-Origin", "*")
@@ -52,13 +136,12 @@ pub fn run() {
                 .and_then(|db| db.read_attachment_bytes(file_name));
 
             match result {
-                Ok((bytes, mime)) => Response::builder()
-                    .status(200)
-                    .header("Content-Type", mime)
-                    .header("Cache-Control", "private, max-age=3600")
-                    .header("Access-Control-Allow-Origin", "*")
-                    .body(bytes)
-                    .unwrap_or_else(|_| Response::builder().status(500).body(Vec::new()).unwrap()),
+                Ok((bytes, mime)) => build_media_response(
+                    bytes,
+                    &mime,
+                    "private, max-age=3600",
+                    range_header.as_deref(),
+                ),
                 Err(_) => Response::builder()
                     .status(404)
                     .body(Vec::new())
@@ -87,6 +170,7 @@ pub fn run() {
             app.manage(sessions);
             app.manage(PendingCaptureState::default());
             app.manage(ClipboardWatcherState::default());
+            app.manage(RecorderState::default());
 
             let session_state = app.state::<SessionManager>();
             let has_session = session_state.current_account().is_some();
@@ -182,7 +266,33 @@ pub fn run() {
             commands::update_settings,
             commands::prepare_for_update,
             commands::launch_uninstaller,
+            commands::start_screen_recording,
+            commands::get_recording_status,
+            commands::pause_screen_recording,
+            commands::resume_screen_recording,
+            commands::stop_screen_recording,
+            commands::cancel_screen_recording,
+            commands::set_recording_draw_mode,
+            commands::set_recording_mic_muted,
+            commands::emit_recording_draw_command,
+            commands::get_pending_video,
+            commands::save_recorded_video,
+            commands::attach_recorded_video_to_note,
+            commands::close_video_preview,
         ])
         .run(tauri::generate_context!())
         .expect("Pinfold başlatılırken hata oluştu");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_byte_range;
+
+    #[test]
+    fn parses_http_byte_ranges() {
+        assert_eq!(parse_byte_range("bytes=0-99", 1000), Some((0, 99)));
+        assert_eq!(parse_byte_range("bytes=500-", 1000), Some((500, 999)));
+        assert_eq!(parse_byte_range("bytes=-100", 1000), Some((900, 999)));
+        assert_eq!(parse_byte_range("bytes=2000-", 1000), None);
+    }
 }

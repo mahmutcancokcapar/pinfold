@@ -12,11 +12,15 @@ import type {
   GlobalShortcutAction,
   ListClipboardFilter,
   ListNotesFilter,
+  MouseClickEvent,
   Note,
   NoteAttachment,
   NoteReminder,
   NoteRevision,
+  PendingVideoPayload,
   PinSetupResult,
+  RecordingConfig,
+  RecordingStatusPayload,
   ReminderWithNote,
   TagSummary,
   UpdateNoteInput,
@@ -127,6 +131,23 @@ export const pinfoldApi = {
   updateSettings: (input: UpdateSettingsInput) => invoke<AppSettings>('update_settings', { input }),
   prepareForUpdate: () => invoke<string>('prepare_for_update'),
   launchUninstaller: () => invoke<void>('launch_uninstaller'),
+  startScreenRecording: (config: RecordingConfig) =>
+    invoke<void>('start_screen_recording', { config }),
+  getRecordingStatus: () => invoke<RecordingStatusPayload | null>('get_recording_status'),
+  pauseScreenRecording: () => invoke<RecordingStatusPayload>('pause_screen_recording'),
+  resumeScreenRecording: () => invoke<RecordingStatusPayload>('resume_screen_recording'),
+  stopScreenRecording: () => invoke<PendingVideoPayload>('stop_screen_recording'),
+  cancelScreenRecording: () => invoke<void>('cancel_screen_recording'),
+  setRecordingDrawMode: (enabled: boolean) =>
+    invoke<RecordingStatusPayload>('set_recording_draw_mode', { enabled }),
+  setRecordingMicMuted: (muted: boolean) =>
+    invoke<RecordingStatusPayload>('set_recording_mic_muted', { muted }),
+  emitRecordingDrawCommand: (command: string) =>
+    invoke<void>('emit_recording_draw_command', { command }),
+  getPendingVideo: () => invoke<PendingVideoPayload | null>('get_pending_video'),
+  saveRecordedVideo: (destPath: string) => invoke<void>('save_recorded_video', { destPath }),
+  attachRecordedVideoToNote: () => invoke<Note>('attach_recorded_video_to_note'),
+  closeVideoPreview: () => invoke<void>('close_video_preview'),
 
   onNotesChanged: (handler: (noteId: string) => void): Promise<UnlistenFn> =>
     listen<string>('pinfold:notes-changed', (event) => handler(event.payload)),
@@ -148,4 +169,13 @@ export const pinfoldApi = {
 
   onClipboardChanged: (handler: (id: string) => void): Promise<UnlistenFn> =>
     listen<string>('pinfold:clipboard-changed', (event) => handler(event.payload)),
+
+  onRecordingState: (handler: (status: RecordingStatusPayload) => void): Promise<UnlistenFn> =>
+    listen<RecordingStatusPayload>('pinfold:recording-state', (event) => handler(event.payload)),
+
+  onMouseClick: (handler: (click: MouseClickEvent) => void): Promise<UnlistenFn> =>
+    listen<MouseClickEvent>('pinfold:mouse-click', (event) => handler(event.payload)),
+
+  onRecordingDrawCommand: (handler: (cmd: string) => void): Promise<UnlistenFn> =>
+    listen<string>('pinfold:recording-draw-command', (event) => handler(event.payload)),
 };

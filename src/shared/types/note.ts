@@ -215,3 +215,44 @@ export interface ListClipboardFilter {
   kind?: ClipboardKind;
   pinnedOnly?: boolean;
 }
+
+export interface RecordingConfig {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fps: number;
+  showCursor: boolean;
+  showClicks: boolean;
+  recordMic: boolean;
+  recordSystemAudio: boolean;
+  initialAnnotationsJson?: string | null;
+}
+
+export interface RecordingStatusPayload {
+  active: boolean;
+  paused: boolean;
+  drawMode: boolean;
+  micMuted: boolean;
+  showClicks: boolean;
+  regionX: number;
+  regionY: number;
+  regionW: number;
+  regionH: number;
+  initialAnnotationsJson?: string | null;
+}
+
+export interface PendingVideoPayload {
+  videoUrl: string;
+  filePath: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  sizeBytes: number;
+}
+
+export interface MouseClickEvent {
+  x: number;
+  y: number;
+  button: 'left' | 'right';
+}

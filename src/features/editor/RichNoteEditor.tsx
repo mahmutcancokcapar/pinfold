@@ -147,6 +147,53 @@ const RemovableImage = Image.extend({
   },
 });
 
+function NoteVideoView({ node, selected, deleteNode }: NodeViewProps) {
+  const src = String(node.attrs.src ?? '');
+
+  return (
+    <NodeViewWrapper className="group relative my-2 block max-w-full">
+      <video
+        src={src}
+        controls
+        className="block max-h-72 w-full rounded-md border bg-black"
+        style={{
+          borderColor: selected ? 'var(--note-accent)' : 'var(--note-border)',
+          boxShadow: selected ? '0 0 0 2px var(--note-accent)' : 'none',
+        }}
+      />
+      <button
+        type="button"
+        title="Videoyu Sil"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          deleteNode();
+        }}
+        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-600"
+      >
+        <X size={13} weight="bold" />
+      </button>
+    </NodeViewWrapper>
+  );
+}
+
+const RemovableVideo = Image.extend({
+  name: 'video',
+  group: 'block',
+  inline: false,
+  atom: true,
+  draggable: true,
+  parseHTML() {
+    return [{ tag: 'video[src]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['video', { ...HTMLAttributes, controls: 'true' }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(NoteVideoView);
+  },
+});
+
 export function RichNoteEditor({
   noteId,
   initialJson,
@@ -169,6 +216,7 @@ export function RichNoteEditor({
       RemovableImage.configure({
         allowBase64: false,
       }),
+      RemovableVideo,
       Link.configure({
         openOnClick: false,
         HTMLAttributes: { rel: 'noopener noreferrer' },
