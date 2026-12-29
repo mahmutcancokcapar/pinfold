@@ -6,3 +6,14 @@ src-tauri/target
 src-tauri/gen
 .DS_Store
 Thumbs.db
+*.key
+*.pem
+*.sig
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+*.log
+.vscode/
+.idea/

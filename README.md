@@ -1,87 +1,131 @@
-# Pinfold
+<div align="center">
+  <img src="./public/pinfold-logo.png" alt="Pinfold Logo" width="76" />
+  <h1>Pinfold</h1>
+  <p><strong>Düşüncelerin masanda, verilerin yalnızca sende.</strong></p>
+  <p>
+    Bulutsuz, izlemesiz, <strong>AES-256-GCM şifreli</strong> masaüstü yapışkan notlar,
+    etkileşimli ekran görüntüsü işaretleme ve aranabilir pano yöneticisi.
+  </p>
 
-**Pinfold**, tamamen yerel çalışan, bulutsuz ve şifreli bir masaüstü yapışkan not ve kişisel üretkenlik uygulamasıdır.
+  <p>
+    <a href="https://github.com/mahmutcancokcapar/pinfold/releases/latest">
+      <img src="https://img.shields.io/github/v/release/mahmutcancokcapar/pinfold?label=En%20Son%20S%C3%BCr%C3%BCm&color=e58e3c&style=for-the-badge" alt="Latest Release" />
+    </a>
+    <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-26231e?style=for-the-badge" alt="Platforms" />
+    <img src="https://img.shields.io/badge/Gizlilik-%25100%20Yerel%20%26%20%C5%9Eifreli-2e4a38?style=for-the-badge" alt="Local and Encrypted" />
+  </p>
 
-> Düşüncelerin masanda, verilerin yalnızca sende. Bulut yok, izleme yok; her yerel hesap cihazında kendi AES-256-GCM şifreli kasasında yaşar.
+  <p>
+    <a href="https://github.com/mahmutcancokcapar/pinfold/releases/latest"><strong>⬇️ Pinfold'u İndir (Windows &amp; macOS)</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#ozellikler">Özellikler</a>
+    &nbsp;·&nbsp;
+    <a href="#kurulum">Kurulum</a>
+    &nbsp;·&nbsp;
+    <a href="#kisayollar">Kısayollar</a>
+    &nbsp;·&nbsp;
+    <a href="./ARCHITECTURE.md">Geliştirici Dokümantasyonu</a>
+  </p>
+</div>
+
+<br />
+
+<p align="center">
+  <img src="./docs/screenshots/hub-and-note.jpg" alt="Pinfold Hub ve Yapışkan Not Penceresi" width="100%" />
+</p>
 
 ---
 
+## Neden Pinfold?
+
+Günlük çalışırken aldığımız hızlı notlar, ekran görüntüleri ve kopyaladığımız metinler genellikle birbirinden kopuk uygulamalara ve bulut sunucularına dağılır. **Pinfold**, bu üç ihtiyacı tek bir hafif (~5 MB), hızlı ve tamamen yerel masaüstü uygulamasında birleştirir:
+
+- **Bulut yok, hesap zorunluluğu yok, telemetri yok:** Her yerel hesap cihazında kendi şifreli klasöründe yaşar.
+- **Gerçek yerel şifreleme:** Notlar, revizyonlar, pano geçmişi ve görsel ekleri **Argon2id + AES-256-GCM** ile şifrelenir.
+- **Sıcak, dikkat dağıtmayan tasarım:** *Warm Modern Paper* renk paleti, 7 farklı kağıt rengi, açık/koyu tema ve ayarlanabilir pencere şeffaflığı.
+- **Otomatik güncelleme:** Yeni sürümler imzalı olarak uygulama içinden tek tıkla kurulur; güncelleme öncesi veritabanı otomatik yedeklenir.
+
+---
+
+<a id="ozellikler"></a>
 ## Öne Çıkan Özellikler
 
-### Yapışkan Notlar & Hub
-- **Çok Pencereli Yapışkan Notlar:** Her not masaüstünde bağımsız bir pencere olarak açılır; konum, boyut, renk, şeffaflık, her zaman üstte (`Pin`) ve başlığa katlama (`Roll-up`) durumu hatırlanır.
-- **Hibrit Editör:** TipTap tabanlı Zengin Metin + Markdown kısayolları (`#`, `-`, `[ ]`, `**kalın**`, kod blokları) ve tek tuşla Düz Metin modu.
-- **Türkçe Tam Metin Arama (FTS5):** `ı/İ`, `ş/s`, `ğ/g`, `ç/c`, `ö/o`, `ü/u` duyarsız anlık arama, renk filtresi, etiketler (`#etiket`) ve görev ilerleme göstergesi (`3/7`).
-- **Toplu İşlemler & Sürüm Geçmişi:** Hub'da çoklu seçimle arşivleme/silme, otomatik anlık sürüm kayıtları ve tek tıkla geri yükleme.
-- **Hatırlatıcılar & PIN Kilidi:** Arka planda çalışan yerel hatırlatıcı zamanlayıcısı, kaçırılan hatırlatıcılar özeti ve hassas notlar için Argon2id PIN kilidi + kurtarma kodu.
+### 1. Çok Pencereli Yapışkan Notlar & Hub
+- Her not masaüstünde bağımsız pencere olarak açılır; konumu, boyutu, rengi, şeffaflığı, **Her Zaman Üstte (Pin)** ve **Başlığa Katlama (Roll-up)** durumu hatırlanır.
+- **Hibrit Editör:** Markdown kısayolları (`#`, `-`, `[]`, `**kalın**`, kod blokları), görev ilerleme sayacı (`2/3`), görsel yapıştırma/sürükle-bırak ve tek tuşla **Düz Metin** modu.
+- **Türkçe Tam Metin Arama:** `ı/İ`, `ş/s`, `ğ/g`, `ç/c`, `ö/o`, `ü/u` duyarsız anlık arama, renk filtreleri, `#etiket` sistemi, toplu seçim, hatırlatıcılar ve sürüm geçmişi.
 
-### Üretkenlik Araçları
-- **Hızlı Not (Quick Capture):** Herhangi bir uygulamadayken anında not düşme (`Alt+Shift+N`).
-- **Etkileşimli Ekran Görüntüsü & İşaretleme (`F3`):** Bölge veya tam ekran seçimi, taşınabilir/boyutlandırılabilir ok, dikdörtgen ve metin, kalem, vurgulayıcı ve serbest mozaik sansür fırçası. `Ctrl+C` ile panoya kopyalama veya `Enter` ile panoya kopyalayıp yeni şifreli nota kaydetme.
-- **Şifreli Pano Yöneticisi (`Alt+V`):** Son 200 öğeye kadar Türkçe aranabilir pano geçmişi, akıllı tür filtreleri (`Metin`, `Link`, `Kod`, `Görsel`, `Sabitli`), HEX renk önizlemesi, tek tuşla aktif alana otomatik yapıştırma (`Enter`), tek tıkla yapışkan nota dönüştürme ve gizlilik modu (kaydı duraklatma).
-- **Tamamen Özelleştirilebilir Genel Kısayollar:** Tüm 5 genel kısayol Ayarlar'dan tek tıkla yeniden atanabilir.
+### 2. Hassas Notlar İçin PIN Kilidi & Yerel Hesap İzolasyonu
+Aynı bilgisayarı paylaşan farklı kişiler kendi yerel hesaplarıyla giriş yapabilir. Hassas notlarını ayrıca PIN ile kilitleyebilir, tek tıkla kilidi açabilirsin. Kilitli notlar arama indeksinden de otomatik dışlanır.
 
-### Gizlilik, Yedekleme & Güncelleme
-- **Çoklu Yerel Hesap & Uçtan Uca Yerel Şifreleme:** Her kullanıcı için ayrı profil klasörü (`profiles/<uuid>/`), Argon2id parola türetme, AES-256-GCM şifreli veritabanı alanları ve `.enc` görsel ekleri, Windows DPAPI ile kalıcı oturum ve çıkışta düz metin arama indeksinin silinmesi.
-- **Yedekleme & Dışa Aktarma:** Tek tıkla `.zip` tam yedekleme/geri yükleme ve `.md` / `.txt` / `.html` dışa aktarma.
-- **İmzalı Otomatik Güncelleme:** GitHub Releases üzerinden Ed25519 imzalı otomatik güncelleme ve güncelleme öncesi otomatik SQLite güvenlik yedeği.
+<p align="center">
+  <img src="./docs/screenshots/pin-lock.jpg" alt="Pinfold PIN Kilidi" width="100%" />
+</p>
 
----
+### 3. Şifreli ve Aranabilir Pano Yöneticisi
+Kopyaladığın son 200 metin, kod parçası, link, HEX renk ve görsel şifreli olarak saklanır.
+- **`Alt+V` (macOS: `⌥V`)** ile her yerden aç, Türkçe ara, **`Enter`** ile doğrudan aktif metin alanına yapıştır.
+- Sık kullandığın şifre, IBAN veya komutları **sabitle** ve **etiket ekle** (ör. *"Sunucu SSH"*).
+- Tek tıkla **Yapışkan Nota Dönüştür** veya hassas bir kopyalama öncesi **Duraklat** (gizlilik modu).
 
-## Teknoloji Yığını
+<p align="center">
+  <img src="./docs/screenshots/clipboard.png" alt="Pinfold Pano Yöneticisi" width="520" />
+</p>
 
-| Katman | Teknoloji |
-| :--- | :--- |
-| Masaüstü Çekirdek | **Tauri 2** (Rust) |
-| Arayüz | **React 19**, **TypeScript** (strict), **Tailwind CSS v4** |
-| Editör | **TipTap / ProseMirror** |
-| Veritabanı | **SQLite** (bundled `rusqlite`, WAL + FTS5) |
-| Şifreleme | **Argon2id**, **AES-256-GCM**, **Windows DPAPI** |
-| Tipografi & İkonlar | **Plus Jakarta Sans**, **JetBrains Mono**, **Phosphor Icons** |
+### 4. Etkileşimli Ekran Görüntüsü & İşaretleme
+Tek tuşla ekranın tamamını veya seçtiğin bir bölgeyi yakala; üzerine **taşınabilir/boyutlandırılabilir ok, dikdörtgen, metin, vurgulayıcı, kalem** ve **serbest mozaik sansür fırçası** ile işaretleme yap.
+- **`Ctrl+C` (`⌘C`):** Yalnızca panoya kopyalar.
+- **`Enter`:** Hem panoya kopyalar hem de şifreli yeni bir yapışkan nota kaydeder.
 
----
-
-## Varsayılan Genel Kısayollar
-
-*(Tüm genel kısayollar **Ayarlar → Genel Kısayollar** bölümünden değiştirilebilir.)*
-
-| Kısayol | İşlev |
-| :--- | :--- |
-| `Alt+Shift+N` | Hızlı Not (Quick Capture) |
-| `F3` | Ekran Görüntüsü Al & İşaretle |
-| `Alt+V` | Pano Geçmişini Aç / Gizle (`Enter` ile aktif alana yapıştırır) |
-| `Alt+Shift+H` | Hub'ı Öne Getir / Gizle |
-| `Alt+Shift+G` | Açık Not Pencerelerini Topla |
+<p align="center">
+  <img src="./docs/screenshots/screenshot-tool.png" alt="Pinfold Ekran Görüntüsü İşaretleme" width="100%" />
+</p>
 
 ---
 
-## Geliştirme Ortamı Kurulumu
+<a id="kurulum"></a>
+## Kurulum
 
-### Gereksinimler
-- **Node.js** 22+ ve **pnpm** 12+
-- **Rust** stable toolchain (`rustup`, `cargo`, `clippy`)
-- **Windows:** Visual Studio C++ Build Tools & WebView2
+En güncel sürümü **[GitHub Releases](https://github.com/mahmutcancokcapar/pinfold/releases/latest)** sayfasından indirebilirsin:
 
-### Çalıştırma
+- **Windows:** `Pinfold_x.x.x_x64-setup.exe` dosyasını indirip çalıştır. Türkçe kurulum sihirbazı yönetici izni gerektirmeden kurulumu tamamlar.
+- **macOS (Apple Silicon & Intel):** `Pinfold_x.x.x_universal.dmg` dosyasını indirip **Pinfold**'u **Applications** klasörüne sürükle.
+  > **Not (macOS):** Uygulama ücretsiz açık kaynak dağıtıldığı için ilk açılışta Apple Gatekeeper uyarısı çıkarsa terminalde bir kez `xattr -cr /Applications/Pinfold.app` çalıştırman yeterlidir.
+
+---
+
+<a id="kisayollar"></a>
+## Varsayılan Kısayollar
+
+*(Tüm genel kısayollar **Ayarlar → Genel Kısayollar** bölümünden tek tıkla değiştirilebilir.)*
+
+| İşlev | Windows | macOS |
+| :--- | :--- | :--- |
+| Hızlı Not (Quick Capture) | `Alt+Shift+N` | `⌥⇧N` |
+| Ekran Görüntüsü Al & İşaretle | `F3` | `⌥⇧S` |
+| Pano Geçmişi (Aç / Yapıştır) | `Alt+V` | `⌥V` |
+| Hub'ı Öne Getir / Gizle | `Alt+Shift+H` | `⌥⇧H` |
+| Açık Not Pencerelerini Topla | `Alt+Shift+G` | `⌥⇧G` |
+| Yeni Not / Ara / Ayarlar / Kısayollar | `Ctrl+N` / `K` / `,` / `/` | `⌘N` / `K` / `,` / `/` |
+
+---
+
+## Geliştiriciler İçin
+
+Pinfold, **Tauri 2 (Rust)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS v4**, **TipTap** ve **SQLite (WAL + FTS5)** ile geliştirilmiştir.
 
 ```bash
 pnpm install
 pnpm tauri dev
 ```
 
-### Kalite Kontrolleri & Derleme
+Doğrulama ve test komutları:
 
 ```bash
-pnpm typecheck
-pnpm lint
-pnpm build
+pnpm typecheck && pnpm lint && pnpm build
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
----
-
-## Dokümantasyon
-
-- **[ARCHITECTURE.md](./ARCHITECTURE.md)** — Yazılımcılar için kapsamlı teknik mimari, şifreleme modeli, veritabanı şeması, IPC sözleşmesi ve kritik platform notları.
-- **[RELEASING.md](./RELEASING.md)** — Yeni sürüm çıkarma, imzalama ve otomatik güncelleme yayınlama kılavuzu.
+- Mimari, şifreleme detayları, veritabanı şeması ve katkı rehberi için: **[ARCHITECTURE.md](./ARCHITECTURE.md)**
+- Sürüm ve imzalı otomatik güncelleme akışı için: **[RELEASING.md](./RELEASING.md)**
