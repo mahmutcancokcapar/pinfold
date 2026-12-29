@@ -96,7 +96,21 @@ pub fn paste_to_previous_window(hwnd: isize) {
         });
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = hwnd;
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(90));
+            let _ = std::process::Command::new("osascript")
+                .args([
+                    "-e",
+                    "tell application \"System Events\" to keystroke \"v\" using command down",
+                ])
+                .status();
+        });
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         let _ = hwnd;
     }

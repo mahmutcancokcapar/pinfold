@@ -36,7 +36,20 @@ fn apply_os_opacity(window: &tauri::WebviewWindow, opacity: f64) {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn apply_os_opacity(window: &tauri::WebviewWindow, opacity: f64) {
+    if let Ok(ns_win) = window.ns_window() {
+        let alpha = opacity.clamp(0.45, 1.0);
+        if !ns_win.is_null() {
+            unsafe {
+                let obj = &*(ns_win as *const objc2::runtime::AnyObject);
+                let _: () = objc2::msg_send![obj, setAlphaValue: alpha];
+            }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn apply_os_opacity(_window: &tauri::WebviewWindow, _opacity: f64) {}
 
 pub fn note_window_label(note_id: &str) -> String {

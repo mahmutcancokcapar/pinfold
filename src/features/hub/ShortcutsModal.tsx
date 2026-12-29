@@ -1,6 +1,7 @@
 import { GearSix, Keyboard, X } from '@phosphor-icons/react';
 
 import type { AppSettings } from '@/shared/types/note';
+import { formatShortcutLabel } from '@/shared/utils/platform';
 
 interface ShortcutsModalProps {
   settings: AppSettings;
@@ -132,7 +133,7 @@ export function ShortcutsModal({
                         color: 'var(--hub-accent)',
                       }}
                     >
-                      {item.keys}
+                      {formatShortcutLabel(item.keys)}
                     </kbd>
                   </div>
                 ))}

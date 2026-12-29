@@ -5,6 +5,9 @@ pub const VALID_COLORS: &[&str] = &[
 ];
 
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Alt+Shift+N";
+#[cfg(target_os = "macos")]
+pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "Alt+Shift+S";
+#[cfg(not(target_os = "macos"))]
 pub const DEFAULT_SCREENSHOT_SHORTCUT: &str = "F3";
 pub const DEFAULT_CLIPBOARD_SHORTCUT: &str = "Alt+V";
 pub const DEFAULT_HUB_SHORTCUT: &str = "Alt+Shift+H";

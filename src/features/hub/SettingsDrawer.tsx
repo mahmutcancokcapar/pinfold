@@ -23,6 +23,7 @@ import {
 import { ReleaseNotesModal } from '@/features/hub/ReleaseNotesModal';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
+import { formatShortcutLabel, IS_WINDOWS } from '@/shared/utils/platform';
 import type {
   Account,
   AppSettings,
@@ -65,6 +66,17 @@ const SINGLE_KEY_SHORTCUTS = new Set([
   'F12',
 ]);
 
+function codeToShortcutKey(code: string, key: string): string | null {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+  if (code === 'Space') return 'Space';
+  if (code === 'Pause' || code === 'PrintScreen') return code;
+  if (key.length === 1 && /^[a-z0-9]$/i.test(key)) return key.toUpperCase();
+  if (SINGLE_KEY_SHORTCUTS.has(key)) return key;
+  return null;
+}
+
 function formatShortcutEvent(
   event: KeyboardEvent<HTMLButtonElement>,
   allowSingleKey = false,
@@ -74,18 +86,14 @@ function formatShortcutEvent(
     return null;
   }
 
+  const normalizedKey = codeToShortcutKey(event.code, key);
+  if (!normalizedKey) return null;
+
   const parts: string[] = [];
   if (event.ctrlKey) parts.push('Ctrl');
   if (event.altKey) parts.push('Alt');
   if (event.shiftKey) parts.push('Shift');
   if (event.metaKey) parts.push('Super');
-
-  const normalizedKey =
-    key === ' '
-      ? 'Space'
-      : key.length === 1
-        ? key.toUpperCase()
-        : key;
 
   if (parts.length === 0) {
     if (allowSingleKey && SINGLE_KEY_SHORTCUTS.has(normalizedKey)) {
@@ -619,7 +627,7 @@ export function SettingsDrawer({
                         color: recording ? 'var(--hub-accent)' : 'var(--hub-ink-muted)',
                       }}
                     >
-                      {recording ? 'Tuşa bas…' : entry.value}
+                      {recording ? 'Tuşa bas…' : formatShortcutLabel(entry.value)}
                     </kbd>
                   </button>
                 );
@@ -923,63 +931,64 @@ export function SettingsDrawer({
               </p>
             )}
 
-            {confirmUninstall ? (
-              <div
-                className="flex flex-col gap-2.5 rounded-md border p-3"
-                style={{
-                  borderColor: 'var(--hub-danger)',
-                  backgroundColor: 'var(--hub-sidebar)',
-                }}
-              >
-                <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
-                  Pinfold kapatılacak ve Windows kaldırma sihirbazı başlatılacak. Devam etmek istiyor musun?
-                </p>
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmUninstall(false);
-                      setUninstallError(null);
-                    }}
-                    className="rounded-md border px-2.5 py-1 text-[11.5px] font-medium"
-                    style={{ borderColor: 'var(--hub-border-strong)' }}
-                  >
-                    İptal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setUninstallError(null);
-                      try {
-                        await pinfoldApi.launchUninstaller();
-                      } catch (err: unknown) {
-                        setUninstallError(String(err));
-                      }
-                    }}
-                    className="rounded-md px-2.5 py-1 text-[11.5px] font-semibold text-white"
-                    style={{ backgroundColor: 'var(--hub-danger)' }}
-                  >
-                    Kaldırmayı Başlat
-                  </button>
+            {IS_WINDOWS &&
+              (confirmUninstall ? (
+                <div
+                  className="flex flex-col gap-2.5 rounded-md border p-3"
+                  style={{
+                    borderColor: 'var(--hub-danger)',
+                    backgroundColor: 'var(--hub-sidebar)',
+                  }}
+                >
+                  <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                    Pinfold kapatılacak ve Windows kaldırma sihirbazı başlatılacak. Devam etmek istiyor musun?
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmUninstall(false);
+                        setUninstallError(null);
+                      }}
+                      className="rounded-md border px-2.5 py-1 text-[11.5px] font-medium"
+                      style={{ borderColor: 'var(--hub-border-strong)' }}
+                    >
+                      İptal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUninstallError(null);
+                        try {
+                          await pinfoldApi.launchUninstaller();
+                        } catch (err: unknown) {
+                          setUninstallError(String(err));
+                        }
+                      }}
+                      className="rounded-md px-2.5 py-1 text-[11.5px] font-semibold text-white"
+                      style={{ backgroundColor: 'var(--hub-danger)' }}
+                    >
+                      Kaldırmayı Başlat
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmUninstall(true);
-                  setUninstallError(null);
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:bg-red-500/10"
-                style={{
-                  borderColor: 'var(--hub-border-strong)',
-                  color: 'var(--hub-danger)',
-                }}
-              >
-                <Trash size={14.5} />
-                <span>Uygulamayı Kaldır</span>
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmUninstall(true);
+                    setUninstallError(null);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:bg-red-500/10"
+                  style={{
+                    borderColor: 'var(--hub-border-strong)',
+                    color: 'var(--hub-danger)',
+                  }}
+                >
+                  <Trash size={14.5} />
+                  <span>Uygulamayı Kaldır</span>
+                </button>
+              ))}
             {uninstallError && (
               <p className="mt-2 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-danger)' }}>
                 {uninstallError}
