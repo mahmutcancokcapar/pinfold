@@ -68,10 +68,13 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Pinfold v__VERSION__'
           releaseBody: |
-            ### Yenilikler
-            - macOS Universal (.dmg + otomatik güncelleme) desteği eklendi (Apple Silicon ve Intel).
-            - macOS için pano otomatik yapıştırma (Cmd+V) ve yerel pencere şeffaflığı desteği eklendi.
-            - Yapışkan not penceresindeki iç boşluklar ve tipografi optimize edildi.
+            ### Pinfold v1.0.0 — İlk Kararlı Sürüm
+            - Çok pencereli, renkli, şeffaf ve başlığa katlanabilir yapışkan notlar (Zengin Metin / Markdown & Düz Metin).
+            - Çoklu yerel hesap, Argon2id + AES-256-GCM uçtan uca yerel şifreleme ve hassas notlar için PIN kilidi.
+            - Etkileşimli ekran görüntüsü işaretleme (taşınabilir ok, dikdörtgen, metin, vurgulayıcı ve serbest mozaik sansür fırçası).
+            - Şifreli, etiketlenebilir ve Türkçe aranabilir pano yöneticisi (Windows & macOS otomatik yapıştırma).
+            - Tamamen özelleştirilebilir genel kısayollar, hatırlatıcılar, sürüm geçmişi, .zip yedekleme ve imzalı otomatik güncelleme.
+            - Windows (Türkçe NSIS .exe) ve macOS Universal (.dmg — Apple Silicon & Intel) desteği.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
