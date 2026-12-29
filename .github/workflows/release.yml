@@ -56,8 +56,9 @@ jobs:
           releaseName: 'Pinfold v__VERSION__'
           releaseBody: |
             ### Yenilikler
-            - Ayarlar altındaki sürüm bilgisi artık dinamik olarak gösteriliyor.
-            - Ayarlar en altına onaylı "Uygulamayı Kaldır" (Uninstall) butonu eklendi.
-            - İmzalı otomatik güncelleme ve "Neler yeni?" sürüm notları hazır.
+            - Pano öğelerine AES-256-GCM şifreli etiket ekleme ve etiket adıyla Türkçe arama desteği eklendi.
+            - Pano temizleme butonu tek tıkla sabitlenmemiş geçmişi anında temizleyecek şekilde güncellendi.
+            - Ayarlar en altına her zaman erişilebilir "Sürüm Notları" penceresi eklendi.
+            - Hub not kartları daha kompakt ve dengeli boyutlara getirildi, Ayarlar alt buton grubu sadeleştirildi.
           releaseDraft: false
           prerelease: false
