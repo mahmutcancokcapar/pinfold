@@ -782,7 +782,14 @@ pub fn open_recording_windows(app: &AppHandle) -> AppResult<()> {
 
     let _ = overlay.set_ignore_cursor_events(true);
 
-    let bar_w = 560;
+    let app_for_overlay = app.clone();
+    overlay.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Focused(true)) {
+            bring_recording_controls_to_front(&app_for_overlay);
+        }
+    });
+
+    let bar_w = 720;
     let bar_h = 56;
     let bar_x = primary.x + (primary.width - bar_w) / 2;
     let bar_y = primary.y + primary.height - bar_h - 48;
@@ -808,6 +815,32 @@ pub fn open_recording_windows(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+fn bring_recording_controls_to_front(app: &AppHandle) {
+    if let Some(controls) = app.get_webview_window(RECORDING_CONTROLS_LABEL) {
+        let _ = controls.set_always_on_top(true);
+        #[cfg(target_os = "windows")]
+        {
+            use windows::Win32::Foundation::HWND;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            };
+            if let Ok(hwnd) = controls.hwnd() {
+                unsafe {
+                    let _ = SetWindowPos(
+                        HWND(hwnd.0),
+                        Some(HWND_TOPMOST),
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
+                }
+            }
+        }
+    }
+}
+
 pub fn set_recording_overlay_interactive(app: &AppHandle, interactive: bool) -> AppResult<()> {
     if let Some(overlay) = app.get_webview_window(RECORDING_OVERLAY_LABEL) {
         overlay
@@ -817,6 +850,7 @@ pub fn set_recording_overlay_interactive(app: &AppHandle, interactive: bool) -> 
             let _ = overlay.set_focus();
         }
     }
+    bring_recording_controls_to_front(app);
     Ok(())
 }
 

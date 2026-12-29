@@ -330,6 +330,12 @@ export function RecordingOverlayApp() {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onContextMenu={(e) => {
+          if (status?.drawMode) {
+            e.preventDefault();
+            void pinfoldApi.setRecordingDrawMode(false);
+          }
+        }}
         className="block h-full w-full bg-transparent"
         style={{ cursor: status?.drawMode ? 'crosshair' : 'default' }}
       />
