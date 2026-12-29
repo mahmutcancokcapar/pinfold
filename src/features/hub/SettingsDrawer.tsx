@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -122,6 +122,21 @@ export function SettingsDrawer({
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [appVersion, setAppVersion] = useState<string>('');
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const [uninstallError, setUninstallError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getVersion()
+      .then((ver) => {
+        if (active) setAppVersion(ver);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleShortcutKeyDown = async (
     action: GlobalShortcutAction,
@@ -908,10 +923,75 @@ export function SettingsDrawer({
               </p>
             )}
           </section>
+
+          <section className="border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
+            {confirmUninstall ? (
+              <div
+                className="flex flex-col gap-2.5 rounded-md border p-3"
+                style={{
+                  borderColor: 'var(--hub-danger)',
+                  backgroundColor: 'var(--hub-sidebar)',
+                }}
+              >
+                <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-ink-muted)' }}>
+                  Pinfold kapatılacak ve Windows kaldırma sihirbazı başlatılacak. Devam etmek istiyor musun?
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmUninstall(false);
+                      setUninstallError(null);
+                    }}
+                    className="rounded-md border px-2.5 py-1 text-[11.5px] font-medium"
+                    style={{ borderColor: 'var(--hub-border-strong)' }}
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setUninstallError(null);
+                      try {
+                        await pinfoldApi.launchUninstaller();
+                      } catch (err: unknown) {
+                        setUninstallError(String(err));
+                      }
+                    }}
+                    className="rounded-md px-2.5 py-1 text-[11.5px] font-semibold text-white"
+                    style={{ backgroundColor: 'var(--hub-danger)' }}
+                  >
+                    Kaldırmayı Başlat
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmUninstall(true);
+                  setUninstallError(null);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:bg-red-500/10"
+                style={{
+                  borderColor: 'var(--hub-border-strong)',
+                  color: 'var(--hub-danger)',
+                }}
+              >
+                <Trash size={14.5} />
+                <span>Uygulamayı Kaldır</span>
+              </button>
+            )}
+            {uninstallError && (
+              <p className="mt-2 text-[11.5px] leading-relaxed" style={{ color: 'var(--hub-danger)' }}>
+                {uninstallError}
+              </p>
+            )}
+          </section>
         </div>
 
         <footer className="border-t pt-3 text-[11.5px]" style={{ borderColor: 'var(--hub-border)', color: 'var(--hub-ink-subtle)' }}>
-          Pinfold v0.3.0 · Veriler yalnızca bu cihazda saklanır.
+          Pinfold {appVersion ? `v${appVersion}` : ''} · Veriler yalnızca bu cihazda saklanır.
         </footer>
       </aside>
     </div>

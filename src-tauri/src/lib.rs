@@ -180,6 +180,7 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::prepare_for_update,
+            commands::launch_uninstaller,
         ])
         .run(tauri::generate_context!())
         .expect("Pinfold başlatılırken hata oluştu");

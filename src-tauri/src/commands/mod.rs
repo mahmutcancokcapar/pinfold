@@ -793,3 +793,34 @@ pub fn prepare_for_update(sessions: State<'_, SessionManager>) -> AppResult<Stri
     let db = sessions.active_db()?;
     updater::create_pre_update_backup(&db)
 }
+
+#[tauri::command]
+pub fn launch_uninstaller(app: AppHandle) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        let exe_path = std::env::current_exe()?;
+        let uninstaller = exe_path
+            .parent()
+            .map(|dir| dir.join("uninstall.exe"))
+            .filter(|p| p.exists())
+            .ok_or_else(|| {
+                PinfoldError::Window(
+                    "Kaldırıcı bulunamadı (yalnızca kurulu sürümde çalışır).".to_string(),
+                )
+            })?;
+
+        std::process::Command::new(&uninstaller)
+            .spawn()
+            .map_err(|e| PinfoldError::Window(format!("Kaldırıcı başlatılamadı: {}", e)))?;
+        app.exit(0);
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err(PinfoldError::Window(
+            "Otomatik kaldırıcı yalnızca Windows'ta desteklenir.".to_string(),
+        ))
+    }
+}

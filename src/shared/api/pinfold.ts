@@ -124,6 +124,7 @@ export const pinfoldApi = {
   getSettings: () => invoke<AppSettings>('get_settings'),
   updateSettings: (input: UpdateSettingsInput) => invoke<AppSettings>('update_settings', { input }),
   prepareForUpdate: () => invoke<string>('prepare_for_update'),
+  launchUninstaller: () => invoke<void>('launch_uninstaller'),
 
   onNotesChanged: (handler: (noteId: string) => void): Promise<UnlistenFn> =>
     listen<string>('pinfold:notes-changed', (event) => handler(event.payload)),
