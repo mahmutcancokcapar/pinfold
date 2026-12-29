@@ -218,7 +218,7 @@ export function NoteCard({
       <article
         data-note-color={note.color}
         onClick={handleCardClick}
-        className="paper-surface group relative flex cursor-pointer items-center justify-between gap-4 rounded-md border px-4 py-3 transition-all duration-150 hover:-translate-y-px"
+        className="paper-surface group relative flex cursor-pointer items-center justify-between gap-4 rounded-md border px-3.5 py-2.5 transition-all duration-150 hover:-translate-y-px"
         style={{
           backgroundColor: 'var(--note-bg)',
           borderColor: selected ? 'var(--hub-accent)' : 'var(--note-border)',
@@ -261,7 +261,7 @@ export function NoteCard({
     <article
       data-note-color={note.color}
       onClick={handleCardClick}
-      className="paper-surface group relative flex h-52 cursor-pointer flex-col justify-between rounded-md border p-4 transition-all duration-150 hover:-translate-y-0.5"
+      className="paper-surface group relative flex h-40 cursor-pointer flex-col justify-between rounded-md border p-3.5 transition-all duration-150 hover:-translate-y-0.5"
       style={{
         backgroundColor: 'var(--note-bg)',
         borderColor: selected ? 'var(--hub-accent)' : 'var(--note-border)',
@@ -275,7 +275,7 @@ export function NoteCard({
           <div className="flex min-w-0 items-center gap-1.5">
             {note.isLocked && <Lock size={12.5} className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
             {note.isPinned && <PushPin size={12.5} weight="fill" className="shrink-0" style={{ color: 'var(--note-accent)' }} />}
-            <h3 className="truncate text-[14.5px] font-semibold tracking-tight">{titleText}</h3>
+            <h3 className="truncate text-[13.5px] font-semibold tracking-tight">{titleText}</h3>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {taskBadge}
@@ -292,14 +292,14 @@ export function NoteCard({
         </div>
 
         <p
-          className="mt-2 line-clamp-3 text-[13px] leading-relaxed whitespace-pre-wrap"
+          className="mt-1.5 line-clamp-3 text-[12.5px] leading-snug whitespace-pre-wrap"
           style={{ color: 'var(--note-muted)' }}
         >
           {bodyPreview}
         </p>
 
         {!note.isLocked && note.tags.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-1.5 flex flex-wrap gap-1">
             {note.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
@@ -315,10 +315,10 @@ export function NoteCard({
       </div>
 
       <div
-        className="mt-2 flex items-center justify-between border-t pt-2.5"
+        className="mt-1.5 flex items-center justify-between border-t pt-2"
         style={{ borderColor: 'var(--note-border)' }}
       >
-        <span className="text-[11.5px]" style={{ color: 'var(--note-muted)' }}>
+        <span className="text-[11px]" style={{ color: 'var(--note-muted)' }}>
           {formatRelativeDate(note.updatedAt)}
         </span>
         {!selectionMode && actions}
