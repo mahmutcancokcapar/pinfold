@@ -20,6 +20,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 
+import { ReleaseNotesModal } from '@/features/hub/ReleaseNotesModal';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { NOTE_PALETTE } from '@/shared/theme/palette';
 import type {
@@ -123,6 +124,7 @@ export function SettingsDrawer({
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [appVersion, setAppVersion] = useState<string>('');
+  const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
   const [confirmUninstall, setConfirmUninstall] = useState(false);
   const [uninstallError, setUninstallError] = useState<string | null>(null);
 
@@ -988,10 +990,23 @@ export function SettingsDrawer({
           </section>
         </div>
 
-        <footer className="border-t pt-3 text-[11.5px]" style={{ borderColor: 'var(--hub-border)', color: 'var(--hub-ink-subtle)' }}>
-          Pinfold {appVersion ? `v${appVersion}` : ''} · Veriler yalnızca bu cihazda saklanır.
+        <footer
+          className="flex items-center justify-between border-t pt-3 text-[11.5px]"
+          style={{ borderColor: 'var(--hub-border)', color: 'var(--hub-ink-subtle)' }}
+        >
+          <span>Pinfold {appVersion ? `v${appVersion}` : ''} · Yerel & şifreli</span>
+          <button
+            type="button"
+            onClick={() => setReleaseNotesOpen(true)}
+            className="font-medium hover:underline"
+            style={{ color: 'var(--hub-accent)' }}
+          >
+            Sürüm Notları
+          </button>
         </footer>
       </aside>
+
+      {releaseNotesOpen && <ReleaseNotesModal onClose={() => setReleaseNotesOpen(false)} />}
     </div>
   );
 }
