@@ -902,9 +902,7 @@ export function SettingsDrawer({
                 {backupMessage}
               </p>
             )}
-          </section>
 
-          <section className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--hub-border)' }}>
             <button
               type="button"
               disabled={checking}
