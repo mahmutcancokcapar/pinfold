@@ -68,13 +68,12 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Pinfold v__VERSION__'
           releaseBody: |
-            ### Pinfold v1.1.0 — Ekran Videosu Kaydı
-            - Yerel donanım hızlandırmalı MP4 ekran videosu kaydı eklendi (harici FFmpeg olmadan 30/60 FPS H.264 + AAC).
-            - Kayıt öncesi ve sırasında canlı işaretleme (2.4 sn solan lazer kalem, ok, dikdörtgen, vurgulayıcı ve sansür kutusu).
-            - İsteğe bağlı fare imleci gösterimi ve sol/sağ tık animasyonlu tıklama halkası (Click Ripple).
-            - Bağımsız Mikrofon ve Sistem Sesi kontrolü (4 kombinasyon + kayıt sırasında canlı mikrofon susturma).
-            - Videoda görünmeyen sürüklenebilir yüzen kontrol barı (Duraklat/Devam Et, Çizim Modu, Durdur).
-            - Kayıt sonrası hızlı video önizleme, MP4 kaydetme ve AES-256-GCM şifreli yapışkan not içi video oynatıcı.
+            ### Pinfold v1.1.1 — Ekran Videosu İyileştirmeleri
+            - Canlı video çizim modunda yüzen kontrol barı artık her zaman en üstte ve tıklanabilir; ekrana sağ tıkla çizimden çıkılabilir.
+            - Ekran görüntüsü ve canlı video çizim araçlarına Çember (Elips) aracı eklendi.
+            - Çizim modu imleci minimal beyaz haleli nokta imlecine güncellendi.
+            - Video kaydında kayıt öncesi ve sırasındaki sansürler serbest mozaik fırçası olarak çalışacak şekilde düzeltildi.
+            - Daha net metin ve arayüz görüntüsü için H.264 MP4 bitrate (8–14 Mbps) yükseltildi.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
