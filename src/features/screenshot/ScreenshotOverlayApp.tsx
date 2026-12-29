@@ -5,6 +5,7 @@ import {
   ArrowsOut,
   Camera,
   Check,
+  Circle,
   Copy,
   Crop,
   Cursor,
@@ -209,7 +210,7 @@ export function ScreenshotOverlayApp() {
     const strokeScale = (scaleX + scaleY) / 2;
     for (const ann of annotations) {
       const mapped: Annotation =
-        ann.type === 'arrow' || ann.type === 'rect'
+        ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'circle'
           ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
           : ann.type === 'pen' || ann.type === 'highlighter' || ann.type === 'blur'
             ? { ...ann, points: ann.points.map(mapPt) }
@@ -455,6 +456,8 @@ export function ScreenshotOverlayApp() {
       setDraftAnnotation({ type: 'arrow', color, start: pt, end: pt });
     } else if (tool === 'rect') {
       setDraftAnnotation({ type: 'rect', color, start: pt, end: pt });
+    } else if (tool === 'circle') {
+      setDraftAnnotation({ type: 'circle', color, start: pt, end: pt });
     } else if (tool === 'pen') {
       setDraftAnnotation({ type: 'pen', color, points: [pt] });
     } else if (tool === 'highlighter') {
@@ -512,7 +515,11 @@ export function ScreenshotOverlayApp() {
     }
 
     if (draftAnnotation) {
-      if (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') {
+      if (
+        draftAnnotation.type === 'arrow' ||
+        draftAnnotation.type === 'rect' ||
+        draftAnnotation.type === 'circle'
+      ) {
         setDraftAnnotation({ ...draftAnnotation, end: pt });
       } else if (
         draftAnnotation.type === 'pen' ||
@@ -572,7 +579,9 @@ export function ScreenshotOverlayApp() {
 
     if (draftAnnotation) {
       const isTinyDrag =
-        (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') &&
+        (draftAnnotation.type === 'arrow' ||
+          draftAnnotation.type === 'rect' ||
+          draftAnnotation.type === 'circle') &&
         Math.hypot(
           draftAnnotation.end.x - draftAnnotation.start.x,
           draftAnnotation.end.y - draftAnnotation.start.y,
@@ -580,7 +589,11 @@ export function ScreenshotOverlayApp() {
       if (!isTinyDrag) {
         setAnnotations((prev) => {
           const next = [...prev, draftAnnotation];
-          if (draftAnnotation.type === 'arrow' || draftAnnotation.type === 'rect') {
+          if (
+            draftAnnotation.type === 'arrow' ||
+            draftAnnotation.type === 'rect' ||
+            draftAnnotation.type === 'circle'
+          ) {
             setSelectedIndex(next.length - 1);
           }
           return next;
@@ -668,6 +681,7 @@ export function ScreenshotOverlayApp() {
     { id: 'select', label: 'Seç / Taşı / Boyutlandır', icon: Cursor },
     { id: 'arrow', label: 'Ok', icon: ArrowUpRight },
     { id: 'rect', label: 'Dikdörtgen', icon: Square },
+    { id: 'circle', label: 'Çember', icon: Circle },
     { id: 'pen', label: 'Kalem', icon: PencilSimple },
     { id: 'highlighter', label: 'Vurgulayıcı', icon: Highlighter },
     { id: 'text', label: 'Metin', icon: TextT },

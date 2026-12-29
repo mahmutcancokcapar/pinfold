@@ -1,4 +1,4 @@
-export type Tool = 'select' | 'arrow' | 'rect' | 'pen' | 'highlighter' | 'blur' | 'text';
+export type Tool = 'select' | 'arrow' | 'rect' | 'circle' | 'pen' | 'highlighter' | 'blur' | 'text';
 
 export interface Point {
   x: number;
@@ -15,6 +15,7 @@ export interface SelectionRect {
 export type Annotation =
   | { type: 'arrow'; color: string; start: Point; end: Point }
   | { type: 'rect'; color: string; start: Point; end: Point }
+  | { type: 'circle'; color: string; start: Point; end: Point }
   | { type: 'pen'; color: string; points: Point[] }
   | { type: 'highlighter'; color: string; points: Point[] }
   | { type: 'blur'; points: Point[] }
@@ -72,7 +73,7 @@ export function getAnnotationHandles(
       { id: 'end', x: ann.end.x, y: ann.end.y, cursor: 'grab' },
     ];
   }
-  if (ann.type === 'rect') {
+  if (ann.type === 'rect' || ann.type === 'circle') {
     const r = normalizeRect(ann.start, ann.end);
     return [
       { id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' },
@@ -116,7 +117,7 @@ export function hitTestAnnotation(
   if (ann.type === 'arrow') {
     return pointToSegmentDistance(pt, ann.start, ann.end) <= 10;
   }
-  if (ann.type === 'rect') {
+  if (ann.type === 'rect' || ann.type === 'circle') {
     const r = normalizeRect(ann.start, ann.end);
     const pad = 8;
     const inOuter =
@@ -158,7 +159,7 @@ export function hitTestAnnotation(
 }
 
 export function translateAnnotation(ann: Annotation, dx: number, dy: number): Annotation {
-  if (ann.type === 'arrow' || ann.type === 'rect') {
+  if (ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'circle') {
     return {
       ...ann,
       start: { x: ann.start.x + dx, y: ann.start.y + dy },
@@ -186,7 +187,7 @@ export function resizeAnnotation(
   if (origin.type === 'arrow') {
     return handle === 'start' ? { ...origin, start: pt } : { ...origin, end: pt };
   }
-  if (origin.type === 'rect') {
+  if (origin.type === 'rect' || origin.type === 'circle') {
     const r = normalizeRect(origin.start, origin.end);
     const left = r.x;
     const right = r.x + r.w;
@@ -360,6 +361,16 @@ export function renderAnnotation(
     ctx.lineWidth = 3 * scale;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.restore();
+  } else if (ann.type === 'circle') {
+    const r = normalizeRect(ann.start, ann.end);
+    if (r.w < 2 || r.h < 2) return;
+    ctx.save();
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = 3 * scale;
+    ctx.beginPath();
+    ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   } else if (ann.type === 'pen' || ann.type === 'highlighter') {
     if (ann.points.length < 2) return;
     ctx.save();
@@ -412,7 +423,7 @@ export function renderSelectionOverlay(ctx: CanvasRenderingContext2D, ann: Annot
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(ann.pos.x - 6, ann.pos.y - 4, box.w + 12, box.h + 8);
     ctx.setLineDash([]);
-  } else if (ann.type === 'rect') {
+  } else if (ann.type === 'rect' || ann.type === 'circle') {
     const r = normalizeRect(ann.start, ann.end);
     ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
     ctx.lineWidth = 1.25;

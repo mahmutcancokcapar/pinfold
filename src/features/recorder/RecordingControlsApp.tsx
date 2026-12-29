@@ -3,6 +3,7 @@ import {
   ArrowCounterClockwise,
   ArrowUpRight,
   Broom,
+  Circle,
   EyeSlash,
   Highlighter,
   Microphone,
@@ -19,7 +20,7 @@ import {
 import { pinfoldApi } from '@/shared/api/pinfold';
 import type { RecordingStatusPayload } from '@/shared/types/note';
 
-type LiveTool = 'laser' | 'arrow' | 'rect' | 'pen' | 'highlighter' | 'censor';
+type LiveTool = 'laser' | 'arrow' | 'rect' | 'circle' | 'pen' | 'highlighter' | 'censor';
 
 function formatElapsed(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -142,6 +143,7 @@ export function RecordingControlsApp() {
                 { id: 'laser', label: 'Solan Lazer Kalem', icon: Sparkle },
                 { id: 'arrow', label: 'Ok', icon: ArrowUpRight },
                 { id: 'rect', label: 'Dikdörtgen', icon: Square },
+                { id: 'circle', label: 'Çember', icon: Circle },
                 { id: 'highlighter', label: 'Vurgulayıcı', icon: Highlighter },
                 { id: 'censor', label: 'Sansür Kutusu', icon: EyeSlash },
               ] as const

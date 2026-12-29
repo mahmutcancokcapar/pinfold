@@ -4,11 +4,12 @@ import { normalizeRect, type Annotation, type Point } from '@/features/screensho
 import { pinfoldApi } from '@/shared/api/pinfold';
 import type { RecordingStatusPayload } from '@/shared/types/note';
 
-type LiveTool = 'laser' | 'arrow' | 'rect' | 'pen' | 'highlighter' | 'censor';
+type LiveTool = 'laser' | 'arrow' | 'rect' | 'circle' | 'pen' | 'highlighter' | 'censor';
 
 type LiveStroke =
   | { kind: 'arrow'; color: string; start: Point; end: Point }
   | { kind: 'rect'; color: string; start: Point; end: Point }
+  | { kind: 'circle'; color: string; start: Point; end: Point }
   | { kind: 'censor'; start: Point; end: Point }
   | { kind: 'pen'; color: string; points: Point[] }
   | { kind: 'highlighter'; color: string; points: Point[] }
@@ -62,6 +63,16 @@ function drawStroke(ctx: CanvasRenderingContext2D, item: LiveStroke, now: number
     ctx.strokeStyle = item.color;
     ctx.lineWidth = 3;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.restore();
+  } else if (item.kind === 'circle') {
+    const r = normalizeRect(item.start, item.end);
+    if (r.w < 2 || r.h < 2) return;
+    ctx.save();
+    ctx.strokeStyle = item.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   } else if (item.kind === 'censor') {
     const r = normalizeRect(item.start, item.end);
@@ -122,6 +133,8 @@ function importInitialAnnotations(json: string | null | undefined): LiveStroke[]
         result.push({ kind: 'arrow', color: ann.color, start: ann.start, end: ann.end });
       } else if (ann.type === 'rect') {
         result.push({ kind: 'rect', color: ann.color, start: ann.start, end: ann.end });
+      } else if (ann.type === 'circle') {
+        result.push({ kind: 'circle', color: ann.color, start: ann.start, end: ann.end });
       } else if (ann.type === 'pen') {
         result.push({ kind: 'pen', color: ann.color, points: ann.points });
       } else if (ann.type === 'highlighter') {
@@ -275,6 +288,8 @@ export function RecordingOverlayApp() {
         draftRef.current = { kind: 'arrow', color, start: pt, end: pt };
       } else if (tool === 'rect') {
         draftRef.current = { kind: 'rect', color, start: pt, end: pt };
+      } else if (tool === 'circle') {
+        draftRef.current = { kind: 'circle', color, start: pt, end: pt };
       } else if (tool === 'censor') {
         draftRef.current = { kind: 'censor', start: pt, end: pt };
       } else if (tool === 'pen') {
@@ -290,7 +305,12 @@ export function RecordingOverlayApp() {
     const draft = draftRef.current;
     if (!draft) return;
     const pt = { x: event.clientX, y: event.clientY };
-    if (draft.kind === 'arrow' || draft.kind === 'rect' || draft.kind === 'censor') {
+    if (
+      draft.kind === 'arrow' ||
+      draft.kind === 'rect' ||
+      draft.kind === 'circle' ||
+      draft.kind === 'censor'
+    ) {
       draftRef.current = { ...draft, end: pt };
     } else if (draft.kind === 'pen' || draft.kind === 'highlighter' || draft.kind === 'laser') {
       draft.points.push(pt);
