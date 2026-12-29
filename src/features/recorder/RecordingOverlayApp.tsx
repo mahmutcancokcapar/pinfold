@@ -323,6 +323,8 @@ export function RecordingOverlayApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [status?.drawMode]);
 
+  const drawCursor = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='${encodeURIComponent(color)}' stroke='%23ffffff' stroke-width='1.75'/%3E%3C/svg%3E") 8 8, default`;
+
   return (
     <div className="h-full w-full overflow-hidden bg-transparent select-none">
       <canvas
@@ -337,7 +339,7 @@ export function RecordingOverlayApp() {
           }
         }}
         className="block h-full w-full bg-transparent"
-        style={{ cursor: status?.drawMode ? 'crosshair' : 'default' }}
+        style={{ cursor: status?.drawMode ? drawCursor : 'default' }}
       />
     </div>
   );
