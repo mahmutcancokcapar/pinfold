@@ -4,7 +4,7 @@
   <p><strong>Düşüncelerin masanda, verilerin yalnızca sende.</strong></p>
   <p>
     Bulutsuz, izlemesiz, <strong>AES-256-GCM şifreli</strong> masaüstü yapışkan notlar,
-    etkileşimli ekran görüntüsü işaretleme ve aranabilir pano yöneticisi.
+    etkileşimli ekran görüntüsü &amp; MP4 video kaydı ve aranabilir pano yöneticisi.
   </p>
 
   <p>
@@ -36,10 +36,10 @@
 
 ## Neden Pinfold?
 
-Günlük çalışırken aldığımız hızlı notlar, ekran görüntüleri ve kopyaladığımız metinler genellikle birbirinden kopuk uygulamalara ve bulut sunucularına dağılır. **Pinfold**, bu üç ihtiyacı tek bir hafif (~5 MB), hızlı ve tamamen yerel masaüstü uygulamasında birleştirir:
+Günlük çalışırken aldığımız hızlı notlar, ekran görüntüleri, kısa demo videoları ve kopyaladığımız metinler genellikle birbirinden kopuk uygulamalara ve bulut sunucularına dağılır. **Pinfold**, bunların hepsini tek bir hafif (~5 MB), hızlı ve tamamen yerel masaüstü uygulamasında birleştirir:
 
 - **Bulut yok, hesap zorunluluğu yok, telemetri yok:** Her yerel hesap cihazında kendi şifreli klasöründe yaşar.
-- **Gerçek yerel şifreleme:** Notlar, revizyonlar, pano geçmişi ve görsel ekleri **Argon2id + AES-256-GCM** ile şifrelenir.
+- **Gerçek yerel şifreleme:** Notlar, revizyonlar, pano geçmişi, görsel ve video ekleri **Argon2id + AES-256-GCM** ile şifrelenir.
 - **Sıcak, dikkat dağıtmayan tasarım:** *Warm Modern Paper* renk paleti, 7 farklı kağıt rengi, açık/koyu tema ve ayarlanabilir pencere şeffaflığı.
 - **Otomatik güncelleme:** Yeni sürümler imzalı olarak uygulama içinden tek tıkla kurulur; güncelleme öncesi veritabanı otomatik yedeklenir.
 
@@ -70,13 +70,18 @@ Kopyaladığın son 200 metin, kod parçası, link, HEX renk ve görsel şifreli
   <img src="./docs/screenshots/clipboard.png" alt="Pinfold Pano Yöneticisi" width="520" />
 </p>
 
-### 4. Etkileşimli Ekran Görüntüsü & İşaretleme
-Tek tuşla ekranın tamamını veya seçtiğin bir bölgeyi yakala; üzerine **taşınabilir/boyutlandırılabilir ok, dikdörtgen, metin, vurgulayıcı, kalem** ve **serbest mozaik sansür fırçası** ile işaretleme yap.
-- **`Ctrl+C` (`⌘C`):** Yalnızca panoya kopyalar.
-- **`Enter`:** Hem panoya kopyalar hem de şifreli yeni bir yapışkan nota kaydeder.
+### 4. Etkileşimli Ekran Görüntüsü & MP4 Ekran Videosu Kaydı
+Tek tuşla ekranın tamamını veya seçtiğin bir bölgeyi yakala; **Fotoğraf** veya **Video** modunda çalış:
+- **Fotoğraf modu:** Taşınabilir/boyutlandırılabilir **ok, dikdörtgen, çember, metin, vurgulayıcı, kalem** ve **serbest mozaik sansür fırçası**. `Ctrl+C` (`⌘C`) ile panoya kopyala, `Enter` ile hem panoya kopyalayıp hem yeni şifreli nota kaydet.
+- **MP4 Video kaydı (FFmpeg'siz, yerel donanım kodlayıcısı):**
+  - 30/60 FPS yüksek kaliteli **H.264 + AAC `.mp4`**, isteğe bağlı **fare imleci** ve sol/sağ tık animasyonlu **tıklama halkası (Click Ripple)**.
+  - Bağımsız **Mikrofon** ve **Sistem Sesi** kontrolü (4 kombinasyonun tamamı + kayıt sırasında canlı mikrofon susturma).
+  - **Videoda görünmeyen yüzen kontrol barı** (Duraklat/Devam Et, Çizim Modu, Durdur).
+  - **Kayıt öncesi ve sırasında canlı işaretleme:** 2.4 sn solan **lazer kalem**, ok, dikdörtgen, çember, vurgulayıcı ve serbest mozaik sansür fırçası; sağ tıkla anında çizimden çıkıp arka plandaki uygulamayı kullanmaya devam et.
+  - Kayıt sonrası hızlı **video önizleme**, diske **MP4 kaydetme** veya **AES-256-GCM şifreli yapışkan nota** gömme.
 
 <p align="center">
-  <img src="./docs/screenshots/screenshot-tool.png" alt="Pinfold Ekran Görüntüsü İşaretleme" width="100%" />
+  <img src="./docs/screenshots/screenshot-tool.png" alt="Pinfold Ekran Görüntüsü ve Video İşaretleme" width="100%" />
 </p>
 
 ---
@@ -100,7 +105,7 @@ En güncel sürümü **[GitHub Releases](https://github.com/mahmutcancokcapar/pi
 | İşlev | Windows | macOS |
 | :--- | :--- | :--- |
 | Hızlı Not (Quick Capture) | `Alt+Shift+N` | `⌥⇧N` |
-| Ekran Görüntüsü Al & İşaretle | `F3` | `⌥⇧S` |
+| Ekran Görüntüsü & Video Kaydı | `F3` | `⌥⇧S` |
 | Pano Geçmişi (Aç / Yapıştır) | `Alt+V` | `⌥V` |
 | Hub'ı Öne Getir / Gizle | `Alt+Shift+H` | `⌥⇧H` |
 | Açık Not Pencerelerini Topla | `Alt+Shift+G` | `⌥⇧G` |
