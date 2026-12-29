@@ -783,13 +783,13 @@ export function NoteWindowApp() {
                 />
               )}
 
-              <div className="px-4 pt-3 pb-1">
+              <div className="px-3.5 pt-2 pb-0.5">
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => handleTitleChange(e.target.value)}
                   placeholder="Başlıksız not"
-                  className="w-full bg-transparent text-[16px] font-semibold tracking-tight outline-none select-text placeholder:opacity-45"
+                  className="w-full bg-transparent text-[15px] font-semibold tracking-tight outline-none select-text placeholder:opacity-45"
                   style={{ color: 'var(--note-ink)' }}
                 />
               </div>

@@ -20,7 +20,7 @@ export function TagBar({ tags, onAdd, onRemove }: TagBarProps) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-4 pb-1.5">
+    <div className="flex flex-wrap items-center gap-1 px-3.5 pb-1">
       {tags.map((tag) => (
         <span
           key={tag}

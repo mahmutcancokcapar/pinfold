@@ -211,8 +211,8 @@ body,
 .pinfold-editor {
   user-select: text;
   outline: none;
-  font-size: 14px;
-  line-height: 1.62;
+  font-size: 13.5px;
+  line-height: 1.52;
   color: var(--note-ink);
 }
 

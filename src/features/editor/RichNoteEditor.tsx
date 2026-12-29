@@ -182,7 +182,7 @@ export function RichNoteEditor({
     content: parseInitialContent(initialJson, initialText),
     editorProps: {
       attributes: {
-        class: 'pinfold-editor min-h-full px-4 py-2',
+        class: 'pinfold-editor min-h-full px-3.5 pt-1 pb-2',
       },
       handlePaste: (_view, event) => {
         const items = event.clipboardData?.items;
@@ -292,7 +292,7 @@ export function RichNoteEditor({
         <EditorContent editor={editor} className="h-full" />
       </div>
       <div
-        className="flex items-center justify-between gap-2 border-t px-2.5 py-1.5"
+        className="flex items-center justify-between gap-2 border-t px-2 py-1"
         style={{ borderColor: 'var(--note-border)' }}
       >
         <div className="flex items-center gap-0.5">
