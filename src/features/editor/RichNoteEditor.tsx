@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
@@ -7,8 +7,11 @@ import Placeholder from '@tiptap/extension-placeholder';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import Underline from '@tiptap/extension-underline';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import {
   EditorContent,
+  Extension,
   NodeViewWrapper,
   ReactNodeViewRenderer,
   useEditor,
@@ -19,6 +22,7 @@ import {
 import StarterKit from '@tiptap/starter-kit';
 import {
   ArrowsOutSimple,
+  Calculator,
   CheckCircle,
   CheckSquare,
   Code,
@@ -31,6 +35,7 @@ import {
 } from '@phosphor-icons/react';
 
 import { pinfoldApi } from '@/shared/api/pinfold';
+import { detectInlineMath, type MathEvaluation } from '@/shared/utils/mathEval';
 
 export interface RichEditorPayload {
   contentJson: string;
@@ -45,8 +50,98 @@ interface RichNoteEditorProps {
   initialText: string;
   tasksCompleted: number;
   tasksTotal: number;
+  findQuery?: string;
+  findActiveIndex?: number;
+  findNavNonce?: number;
+  onFindMatchCountChange?: (count: number) => void;
   onChange: (payload: RichEditorPayload) => void;
 }
+
+interface FindMatchRange {
+  from: number;
+  to: number;
+}
+
+interface FindPluginState {
+  query: string;
+  activeIndex: number;
+  matches: FindMatchRange[];
+  decorations: DecorationSet;
+}
+
+const findPluginKey = new PluginKey<FindPluginState>('pinfoldFindHighlight');
+
+function computeFindDecorations(
+  doc: Parameters<typeof DecorationSet.create>[0],
+  query: string,
+  activeIndex: number,
+): FindPluginState {
+  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  if (!needle) {
+    return { query, activeIndex: 0, matches: [], decorations: DecorationSet.empty };
+  }
+  const matches: FindMatchRange[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isText || !node.text) return;
+    const hay = node.text.toLocaleLowerCase('tr-TR');
+    let idx = hay.indexOf(needle);
+    while (idx !== -1) {
+      matches.push({ from: pos + idx, to: pos + idx + needle.length });
+      idx = hay.indexOf(needle, idx + Math.max(1, needle.length));
+    }
+  });
+  const clampedActive = matches.length > 0 ? ((activeIndex % matches.length) + matches.length) % matches.length : 0;
+  const decos = matches.map((m, idx) =>
+    Decoration.inline(m.from, m.to, {
+      style:
+        idx === clampedActive
+          ? 'background-color: rgba(245, 158, 11, 0.55); border-radius: 2px; box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.85);'
+          : 'background-color: rgba(245, 158, 11, 0.22); border-radius: 2px;',
+    }),
+  );
+  return {
+    query,
+    activeIndex: clampedActive,
+    matches,
+    decorations: DecorationSet.create(doc, decos),
+  };
+}
+
+const FindHighlightExtension = Extension.create({
+  name: 'pinfoldFindHighlight',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<FindPluginState>({
+        key: findPluginKey,
+        state: {
+          init: () => ({
+            query: '',
+            activeIndex: 0,
+            matches: [],
+            decorations: DecorationSet.empty,
+          }),
+          apply(tr, prev) {
+            const meta = tr.getMeta(findPluginKey) as
+              | { query: string; activeIndex: number }
+              | undefined;
+            if (meta) {
+              return computeFindDecorations(tr.doc, meta.query, meta.activeIndex);
+            }
+            if (tr.docChanged && prev.query.trim()) {
+              return computeFindDecorations(tr.doc, prev.query, prev.activeIndex);
+            }
+            return prev;
+          },
+        },
+        props: {
+          decorations(state) {
+            return findPluginKey.getState(state)?.decorations ?? DecorationSet.empty;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 function parseInitialContent(json: string, fallbackText: string): JSONContent | string {
   if (json.trim().length > 0) {
@@ -200,11 +295,45 @@ export function RichNoteEditor({
   initialText,
   tasksCompleted,
   tasksTotal,
+  findQuery = '',
+  findActiveIndex = 0,
+  findNavNonce = 0,
+  onFindMatchCountChange,
   onChange,
 }: RichNoteEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onFindCountRef = useRef(onFindMatchCountChange);
+  onFindCountRef.current = onFindMatchCountChange;
   const editorRef = useRef<Editor | null>(null);
+  const [mathPreview, setMathPreview] = useState<MathEvaluation | null>(null);
+
+  const syncMathPreview = useCallback((instance: Editor) => {
+    const { $from } = instance.state.selection;
+    if (!$from.parent.isTextblock) {
+      setMathPreview(null);
+      return;
+    }
+    setMathPreview(detectInlineMath($from.parent.textContent));
+  }, []);
+
+  const applyInlineMath = useCallback((instance: Editor): boolean => {
+    const { $from } = instance.state.selection;
+    if (!$from.parent.isTextblock) return false;
+    const text = $from.parent.textContent;
+    const result = detectInlineMath(text);
+    if (!result) return false;
+    const leadSpaces = text.match(/^\s*/)?.[0] ?? '';
+    const start = $from.start();
+    const end = $from.end();
+    instance
+      .chain()
+      .focus()
+      .insertContentAt({ from: start, to: end }, `${leadSpaces}${result.replacement}`)
+      .run();
+    setMathPreview(null);
+    return true;
+  }, []);
 
   const editor = useEditor({
     extensions: [
@@ -226,11 +355,21 @@ export function RichNoteEditor({
       Placeholder.configure({
         placeholder: 'Notunu buraya yaz… (# başlık, - liste, [] görev, görsel yapıştır)',
       }),
+      FindHighlightExtension,
     ],
     content: parseInitialContent(initialJson, initialText),
     editorProps: {
       attributes: {
         class: 'pinfold-editor min-h-full px-3.5 pt-1 pb-2',
+      },
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Tab' && !event.shiftKey && editorRef.current) {
+          if (applyInlineMath(editorRef.current)) {
+            event.preventDefault();
+            return true;
+          }
+        }
+        return false;
       },
       handlePaste: (_view, event) => {
         const items = event.clipboardData?.items;
@@ -266,6 +405,11 @@ export function RichNoteEditor({
     onUpdate: ({ editor: instance }) => {
       const doc = instance.getJSON();
       const { completed, total } = countTaskItems(doc);
+      syncMathPreview(instance);
+      const findState = findPluginKey.getState(instance.state);
+      if (findState && findState.query.trim()) {
+        onFindCountRef.current?.(findState.matches.length);
+      }
       onChangeRef.current({
         contentJson: JSON.stringify(doc),
         contentText: instance.getText({ blockSeparator: '\n' }),
@@ -273,9 +417,38 @@ export function RichNoteEditor({
         tasksTotal: total,
       });
     },
+    onSelectionUpdate: ({ editor: instance }) => {
+      syncMathPreview(instance);
+    },
   });
 
   editorRef.current = editor;
+
+  useEffect(() => {
+    if (!editor) return;
+    const tr = editor.state.tr.setMeta(findPluginKey, {
+      query: findQuery,
+      activeIndex: findActiveIndex,
+    });
+    editor.view.dispatch(tr);
+    const nextState = findPluginKey.getState(editor.state);
+    const count = nextState?.matches.length ?? 0;
+    onFindCountRef.current?.(count);
+
+    if (nextState && count > 0) {
+      const match = nextState.matches[nextState.activeIndex];
+      if (match) {
+        try {
+          const domPos = editor.view.domAtPos(match.from);
+          const el =
+            domPos.node instanceof HTMLElement ? domPos.node : domPos.node.parentElement;
+          el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } catch {
+          // ignore invalid dom pos
+        }
+      }
+    }
+  }, [editor, findQuery, findActiveIndex, findNavNonce]);
 
   useEffect(() => {
     return () => {
@@ -367,21 +540,43 @@ export function RichNoteEditor({
           })}
         </div>
 
-        {tasksTotal > 0 && (
-          <span
-            title="Tamamlanan görevler"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-            style={{
-              backgroundColor: allDone ? 'rgba(54, 111, 69, 0.16)' : 'rgba(128, 120, 108, 0.14)',
-              color: allDone ? '#366f45' : 'var(--note-muted)',
-            }}
-          >
-            <CheckCircle size={12.5} weight="duotone" />
-            <span>
-              {tasksCompleted}/{tasksTotal}
+        <div className="flex items-center gap-1.5">
+          {mathPreview && (
+            <button
+              type="button"
+              title="Sonucu satıra yaz (Tab)"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                applyInlineMath(editor);
+              }}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: 'rgba(184, 116, 42, 0.16)',
+                color: 'var(--note-accent)',
+              }}
+            >
+              <Calculator size={12} />
+              <span>= {mathPreview.formatted}</span>
+              <span className="text-[9.5px] opacity-70">Tab</span>
+            </button>
+          )}
+
+          {tasksTotal > 0 && (
+            <span
+              title="Tamamlanan görevler"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor: allDone ? 'rgba(54, 111, 69, 0.16)' : 'rgba(128, 120, 108, 0.14)',
+                color: allDone ? '#366f45' : 'var(--note-muted)',
+              }}
+            >
+              <CheckCircle size={12.5} weight="duotone" />
+              <span>
+                {tasksCompleted}/{tasksTotal}
+              </span>
             </span>
-          </span>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

@@ -18,12 +18,15 @@ import {
   PushPin,
   SquaresFour,
   TextT,
+  Timer,
   X,
 } from '@phosphor-icons/react';
 
 import { PlainNoteEditor } from '@/features/editor/PlainNoteEditor';
 import { RichNoteEditor, type RichEditorPayload } from '@/features/editor/RichNoteEditor';
 import { ColorPickerPopover } from '@/features/note-window/ColorPickerPopover';
+import { FocusTimerPopover } from '@/features/note-window/FocusTimerPopover';
+import { NoteFindBar } from '@/features/note-window/NoteFindBar';
 import { OpacityPopover } from '@/features/note-window/OpacityPopover';
 import { PinLockScreen } from '@/features/note-window/PinLockScreen';
 import { ReminderPopover } from '@/features/note-window/ReminderPopover';
@@ -33,9 +36,10 @@ import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import type { EditorMode, Note, NoteColor, NoteReminder } from '@/shared/types/note';
 import { playReminderChime } from '@/shared/utils/sound';
+import { formatTimerClock, type FocusTimerState } from '@/shared/utils/timer';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
-type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder' | 'menu';
+type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder' | 'timer' | 'menu';
 
 function getNoteIdFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -62,6 +66,12 @@ export function NoteWindowApp() {
   const [windowFocused, setWindowFocused] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findMatchCount, setFindMatchCount] = useState(0);
+  const [findActiveIndex, setFindActiveIndex] = useState(0);
+  const [findNavNonce, setFindNavNonce] = useState(0);
+  const [focusTimer, setFocusTimer] = useState<FocusTimerState | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
   const idleLockTimerRef = useRef<number | null>(null);
@@ -361,6 +371,66 @@ export function NoteWindowApp() {
   };
 
   useEffect(() => {
+    if (!focusTimer?.running) return;
+    const id = window.setInterval(() => {
+      setFocusTimer((prev) => {
+        if (!prev || !prev.running) return prev;
+        if (prev.remainingSec <= 1) {
+          if (settings.reminderSoundEnabled) {
+            playReminderChime();
+          }
+          return { ...prev, remainingSec: 0, running: false, finished: true };
+        }
+        return { ...prev, remainingSec: prev.remainingSec - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [focusTimer?.running, settings.reminderSoundEnabled]);
+
+  const handleStartFocusTimer = (minutes: number) => {
+    const secs = Math.max(60, Math.round(minutes) * 60);
+    setFocusTimer({ remainingSec: secs, totalSec: secs, running: true, finished: false });
+  };
+
+  const handleToggleFocusPause = () => {
+    setFocusTimer((prev) => (prev && !prev.finished ? { ...prev, running: !prev.running } : prev));
+  };
+
+  const handleAddFocusMinutes = (minutes: number) => {
+    const add = minutes * 60;
+    setFocusTimer((prev) => {
+      if (!prev) {
+        return { remainingSec: add, totalSec: add, running: true, finished: false };
+      }
+      return {
+        remainingSec: prev.remainingSec + add,
+        totalSec: prev.totalSec + add,
+        running: true,
+        finished: false,
+      };
+    });
+  };
+
+  const handleCloseFind = () => {
+    setFindOpen(false);
+    setFindQuery('');
+    setFindMatchCount(0);
+    setFindActiveIndex(0);
+  };
+
+  const handleFindNext = () => {
+    if (findMatchCount === 0) return;
+    setFindActiveIndex((prev) => (prev + 1) % findMatchCount);
+    setFindNavNonce((n) => n + 1);
+  };
+
+  const handleFindPrev = () => {
+    if (findMatchCount === 0) return;
+    setFindActiveIndex((prev) => (prev - 1 + findMatchCount) % findMatchCount);
+    setFindNavNonce((n) => n + 1);
+  };
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -368,6 +438,8 @@ export function NoteWindowApp() {
       if (key === 'escape') {
         if (activePopover !== 'none') {
           setActivePopover('none');
+        } else if (findOpen) {
+          handleCloseFind();
         } else if (showHistory) {
           setShowHistory(false);
         }
@@ -376,7 +448,13 @@ export function NoteWindowApp() {
 
       if (!mod) return;
 
-      if (key === 'n' && !event.shiftKey) {
+      if (key === 'f' && !event.shiftKey && note && !note.window.isCollapsed && !(note.isLocked && !unlocked)) {
+        event.preventDefault();
+        setFindOpen(true);
+      } else if (key === 't' && event.shiftKey && note && !note.window.isCollapsed) {
+        event.preventDefault();
+        togglePopover('timer');
+      } else if (key === 'n' && !event.shiftKey) {
         event.preventDefault();
         void handleCreateNew();
       } else if (key === 's' && !event.shiftKey) {
@@ -495,6 +573,26 @@ export function NoteWindowApp() {
                   )}
                 </button>
               )}
+              {focusTimer && (
+                <button
+                  type="button"
+                  title="Odak Sayacı (Ctrl+Shift+T)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePopover('timer');
+                  }}
+                  className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] font-semibold tabular-nums transition-colors hover:brightness-110"
+                  style={{
+                    backgroundColor: focusTimer.finished
+                      ? 'rgba(220, 38, 38, 0.2)'
+                      : 'rgba(184, 116, 42, 0.16)',
+                    color: focusTimer.finished ? 'var(--hub-danger)' : 'var(--note-accent)',
+                  }}
+                >
+                  <Timer size={12.5} weight={focusTimer.running ? 'fill' : 'regular'} />
+                  <span>{formatTimerClock(focusTimer.remainingSec)}</span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -509,6 +607,30 @@ export function NoteWindowApp() {
               >
                 {isContentHidden ? 'Kilitli not' : title.trim() || 'Başlıksız not'}
               </span>
+              {focusTimer && (
+                <button
+                  type="button"
+                  title={focusTimer.running ? 'Duraklat' : 'Devam Et'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (focusTimer.finished) {
+                      setFocusTimer(null);
+                    } else {
+                      handleToggleFocusPause();
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                  style={{
+                    backgroundColor: focusTimer.finished
+                      ? 'rgba(220, 38, 38, 0.2)'
+                      : 'rgba(184, 116, 42, 0.18)',
+                    color: focusTimer.finished ? 'var(--hub-danger)' : 'var(--note-accent)',
+                  }}
+                >
+                  <Timer size={10.5} weight={focusTimer.running ? 'fill' : 'regular'} />
+                  {formatTimerClock(focusTimer.remainingSec)}
+                </button>
+              )}
               {!isContentHidden && tasksTotal > 0 && (
                 <span
                   className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
@@ -622,6 +744,22 @@ export function NoteWindowApp() {
                 <span>{activeReminder ? 'Hatırlatıcıyı Düzenle' : 'Hatırlatıcı Ekle'}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setActivePopover('timer')}
+                className="flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <span className="flex items-center gap-2">
+                  <Timer size={14.5} style={{ color: focusTimer ? 'var(--hub-accent)' : 'var(--hub-ink-muted)' }} />
+                  <span>Odak Sayacı</span>
+                </span>
+                {focusTimer && (
+                  <span className="font-mono text-[10.5px] font-semibold" style={{ color: 'var(--hub-accent)' }}>
+                    {formatTimerClock(focusTimer.remainingSec)}
+                  </span>
+                )}
+              </button>
+
               {!isContentHidden && (
                 <>
                   <button
@@ -719,6 +857,52 @@ export function NoteWindowApp() {
             </div>
           )}
 
+          {activePopover === 'timer' && (
+            <div className="absolute top-11 right-2 z-30">
+              <FocusTimerPopover
+                timer={focusTimer}
+                onStart={handleStartFocusTimer}
+                onTogglePause={handleToggleFocusPause}
+                onAddMinutes={handleAddFocusMinutes}
+                onReset={() => setFocusTimer(null)}
+                onClose={() => setActivePopover('none')}
+              />
+            </div>
+          )}
+
+          {focusTimer?.finished && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-[11.5px]"
+              style={{
+                backgroundColor: 'rgba(184, 116, 42, 0.14)',
+                borderColor: 'var(--note-border)',
+              }}
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--note-accent)' }}>
+                <Timer size={14} weight="duotone" />
+                <span>Odak süresi tamamlandı</span>
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleAddFocusMinutes(5)}
+                  className="rounded-md px-2 py-0.5 text-[10.5px] font-medium hover:bg-black/10 dark:hover:bg-white/15"
+                >
+                  +5 dk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFocusTimer(null)}
+                  className="inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-[10.5px] font-semibold text-white"
+                  style={{ backgroundColor: 'var(--note-accent)' }}
+                >
+                  <Check size={11} />
+                  <span>Tamam</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {lockMessage && (
             <div
               className="border-b px-3 py-1.5 text-[11.5px] font-medium"
@@ -792,6 +976,21 @@ export function NoteWindowApp() {
                 />
               )}
 
+              {findOpen && (
+                <NoteFindBar
+                  query={findQuery}
+                  matchCount={findMatchCount}
+                  activeIndex={findActiveIndex}
+                  onQueryChange={(next) => {
+                    setFindQuery(next);
+                    setFindActiveIndex(0);
+                  }}
+                  onNext={handleFindNext}
+                  onPrev={handleFindPrev}
+                  onClose={handleCloseFind}
+                />
+              )}
+
               <div className="px-3.5 pt-2 pb-0.5">
                 <input
                   type="text"
@@ -823,10 +1022,21 @@ export function NoteWindowApp() {
                   initialText={contentText}
                   tasksCompleted={tasksCompleted}
                   tasksTotal={tasksTotal}
+                  findQuery={findOpen ? findQuery : ''}
+                  findActiveIndex={findActiveIndex}
+                  findNavNonce={findNavNonce}
+                  onFindMatchCountChange={setFindMatchCount}
                   onChange={handleRichChange}
                 />
               ) : (
-                <PlainNoteEditor value={contentText} onChange={handlePlainChange} />
+                <PlainNoteEditor
+                  value={contentText}
+                  onChange={handlePlainChange}
+                  findQuery={findOpen ? findQuery : ''}
+                  findActiveIndex={findActiveIndex}
+                  findNavNonce={findNavNonce}
+                  onFindMatchCountChange={setFindMatchCount}
+                />
               )}
             </>
           )}
