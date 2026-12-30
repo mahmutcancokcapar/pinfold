@@ -368,12 +368,104 @@ export function ScreenshotOverlayApp() {
     }
   }, [committing, renderCroppedPngBytes]);
 
+  const renderOcrPngBytes = useCallback(async (): Promise<number[] | null> => {
+    const img = imageRef.current;
+    if (!img || !selection || selection.w < 4 || selection.h < 4) return null;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scaleX = img.naturalWidth / vw;
+    const scaleY = img.naturalHeight / vh;
+
+    const srcW = Math.max(1, Math.round(selection.w * scaleX));
+    const srcH = Math.max(1, Math.round(selection.h * scaleY));
+
+    const maxDim = Math.max(srcW, srcH);
+    const upscale = maxDim < 600 ? 3 : maxDim < 1100 ? 2 : 1;
+    const scaledW = Math.min(2400, srcW * upscale);
+    const scaledH = Math.min(2400, srcH * upscale);
+    const pad = 32;
+
+    const probe = document.createElement('canvas');
+    probe.width = srcW;
+    probe.height = srcH;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    if (!pctx) return null;
+    pctx.drawImage(img, selection.x * scaleX, selection.y * scaleY, srcW, srcH, 0, 0, srcW, srcH);
+    const probeData = pctx.getImageData(0, 0, srcW, srcH).data;
+    let lumSum = 0;
+    const pixelCount = srcW * srcH;
+    for (let i = 0; i < probeData.length; i += 4) {
+      lumSum +=
+        0.299 * (probeData[i] ?? 0) +
+        0.587 * (probeData[i + 1] ?? 0) +
+        0.114 * (probeData[i + 2] ?? 0);
+    }
+    const isDarkBg = lumSum / Math.max(1, pixelCount) < 128;
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = scaledW + pad * 2;
+    offscreen.height = scaledH + pad * 2;
+    const ctx = offscreen.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      img,
+      selection.x * scaleX,
+      selection.y * scaleY,
+      srcW,
+      srcH,
+      pad,
+      pad,
+      scaledW,
+      scaledH,
+    );
+
+    const imgData = ctx.getImageData(pad, pad, scaledW, scaledH);
+    const data = imgData.data;
+    let minL = 255;
+    let maxL = 0;
+    const lumArr = new Uint8Array(scaledW * scaledH);
+    for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+      let l = Math.round(
+        0.299 * (data[i] ?? 0) + 0.587 * (data[i + 1] ?? 0) + 0.114 * (data[i + 2] ?? 0),
+      );
+      if (isDarkBg) l = 255 - l;
+      lumArr[p] = l;
+      if (l < minL) minL = l;
+      if (l > maxL) maxL = l;
+    }
+
+    const range = Math.max(1, maxL - minL);
+    for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+      const val = lumArr[p] ?? 255;
+      const stretched = range > 20 ? Math.round(((val - minL) * 255) / range) : val;
+      data[i] = stretched;
+      data[i + 1] = stretched;
+      data[i + 2] = stretched;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, pad, pad);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      offscreen.toBlob(resolve, 'image/png'),
+    );
+    if (!blob) return null;
+    const buf = await blob.arrayBuffer();
+    return Array.from(new Uint8Array(buf));
+  }, [selection]);
+
   const handleExtractOcr = useCallback(async () => {
     if (ocrLoading || committing) return;
     setOcrLoading(true);
     setOcrError(null);
     try {
-      const bytes = await renderCroppedPngBytes(false);
+      const bytes = await renderOcrPngBytes();
       if (!bytes) return;
       const text = await pinfoldApi.extractTextFromPng(bytes);
       setOcrText(text);
@@ -386,7 +478,7 @@ export function ScreenshotOverlayApp() {
     } finally {
       setOcrLoading(false);
     }
-  }, [committing, ocrLoading, renderCroppedPngBytes]);
+  }, [committing, ocrLoading, renderOcrPngBytes]);
 
   const beginVideoCountdown = useCallback(() => {
     if (!selection || selection.w < 32 || selection.h < 32 || countdown !== null) return;
