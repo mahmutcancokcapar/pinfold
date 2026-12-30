@@ -24,7 +24,7 @@ export function ShortcutsModal({
       title: 'Sistem Geneli (Global)',
       items: [
         { keys: settings.quickCaptureShortcut, label: 'Hızlı Not (Quick Capture)' },
-        { keys: settings.screenshotShortcut, label: 'Ekran Görüntüsünü Yeni Nota & Panoya Kaydet' },
+        { keys: settings.screenshotShortcut, label: 'Ekran Görüntüsü, Video, OCR & Renk Al' },
         { keys: settings.clipboardShortcut, label: 'Pano Geçmişini Aç / Gizle' },
         { keys: settings.hubShortcut, label: "Hub'ı Öne Getir / Gizle" },
         { keys: settings.gatherShortcut, label: 'Açık Not Pencerelerini Topla' },
@@ -44,12 +44,14 @@ export function ShortcutsModal({
     {
       title: 'Yapışkan Not Penceresi',
       items: [
+        { keys: 'Ctrl+F', label: 'Not İçinde Ara' },
         { keys: 'Ctrl+S', label: 'Anında Kaydet' },
         { keys: 'Ctrl+W', label: 'Pencereyi Gizle (Not Silinmez)' },
         { keys: 'Ctrl+Shift+P', label: 'Her Zaman Üstte (Pin)' },
         { keys: 'Ctrl+M', label: 'Başlığa Katla / Genişlet' },
         { keys: 'Ctrl+Shift+M', label: 'Zengin Metin ↔ Düz Metin' },
         { keys: 'Ctrl+Shift+R', label: 'Hatırlatıcı Kur' },
+        { keys: 'Ctrl+Shift+T', label: 'Odak Sayacı Başlat / Yönet' },
         { keys: 'Ctrl+Shift+H', label: 'Sürüm Geçmişi' },
         { keys: 'Ctrl+Shift+L', label: 'Notu PIN ile Kilitle' },
         { keys: 'Ctrl+Alt+↑ / ↓', label: 'Opaklığı %10 Artır / Azalt' },
