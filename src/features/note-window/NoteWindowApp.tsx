@@ -36,7 +36,12 @@ import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import type { EditorMode, Note, NoteColor, NoteReminder } from '@/shared/types/note';
 import { playReminderChime } from '@/shared/utils/sound';
-import { formatTimerClock, type FocusTimerState } from '@/shared/utils/timer';
+import {
+  formatTimerClock,
+  loadFocusTimer,
+  saveFocusTimer,
+  type FocusTimerState,
+} from '@/shared/utils/timer';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
 type ActivePopover = 'none' | 'colors' | 'opacity' | 'reminder' | 'timer' | 'menu';
@@ -129,6 +134,16 @@ export function NoteWindowApp() {
         if (!active) return;
         hydrateFromNote(loaded);
         setActiveReminder(reminder);
+        if (reminder && reminder.status === 'fired' && reminder.soundEnabled) {
+          playReminderChime();
+        }
+        const restoredTimer = loadFocusTimer(noteId);
+        if (restoredTimer) {
+          setFocusTimer(restoredTimer.state);
+          if (restoredTimer.justFinished) {
+            playReminderChime();
+          }
+        }
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -372,7 +387,7 @@ export function NoteWindowApp() {
   };
 
   useEffect(() => {
-    if (!focusTimer?.running) return;
+    if (!focusTimer?.running || !noteId) return;
     const id = window.setInterval(() => {
       setFocusTimer((prev) => {
         if (!prev || !prev.running) return prev;
@@ -380,36 +395,56 @@ export function NoteWindowApp() {
           if (settings.reminderSoundEnabled) {
             playReminderChime();
           }
-          return { ...prev, remainingSec: 0, running: false, finished: true };
+          const done: FocusTimerState = { ...prev, remainingSec: 0, running: false, finished: true };
+          saveFocusTimer(noteId, done);
+          return done;
         }
         return { ...prev, remainingSec: prev.remainingSec - 1 };
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [focusTimer?.running, settings.reminderSoundEnabled]);
+  }, [focusTimer?.running, noteId, settings.reminderSoundEnabled]);
 
   const handleStartFocusTimer = (minutes: number) => {
+    if (!noteId) return;
     const secs = Math.max(60, Math.round(minutes) * 60);
-    setFocusTimer({ remainingSec: secs, totalSec: secs, running: true, finished: false });
+    const next: FocusTimerState = { remainingSec: secs, totalSec: secs, running: true, finished: false };
+    setFocusTimer(next);
+    saveFocusTimer(noteId, next);
   };
 
   const handleToggleFocusPause = () => {
-    setFocusTimer((prev) => (prev && !prev.finished ? { ...prev, running: !prev.running } : prev));
+    if (!noteId) return;
+    setFocusTimer((prev) => {
+      if (!prev || prev.finished) return prev;
+      const next: FocusTimerState = { ...prev, running: !prev.running };
+      saveFocusTimer(noteId, next);
+      return next;
+    });
   };
 
   const handleAddFocusMinutes = (minutes: number) => {
+    if (!noteId) return;
     const add = minutes * 60;
     setFocusTimer((prev) => {
-      if (!prev) {
-        return { remainingSec: add, totalSec: add, running: true, finished: false };
-      }
-      return {
-        remainingSec: prev.remainingSec + add,
-        totalSec: prev.totalSec + add,
-        running: true,
-        finished: false,
-      };
+      const next: FocusTimerState = !prev
+        ? { remainingSec: add, totalSec: add, running: true, finished: false }
+        : {
+            remainingSec: prev.remainingSec + add,
+            totalSec: prev.totalSec + add,
+            running: true,
+            finished: false,
+          };
+      saveFocusTimer(noteId, next);
+      return next;
     });
+  };
+
+  const handleResetFocusTimer = () => {
+    if (noteId) {
+      saveFocusTimer(noteId, null);
+    }
+    setFocusTimer(null);
   };
 
   const handleCloseFind = () => {
@@ -616,7 +651,7 @@ export function NoteWindowApp() {
                   onClick={(e) => {
                     e.stopPropagation();
                     if (focusTimer.finished) {
-                      setFocusTimer(null);
+                      handleResetFocusTimer();
                     } else {
                       handleToggleFocusPause();
                     }
@@ -866,7 +901,7 @@ export function NoteWindowApp() {
                 onStart={handleStartFocusTimer}
                 onTogglePause={handleToggleFocusPause}
                 onAddMinutes={handleAddFocusMinutes}
-                onReset={() => setFocusTimer(null)}
+                onReset={handleResetFocusTimer}
                 onClose={() => setActivePopover('none')}
               />
             </div>
@@ -894,7 +929,7 @@ export function NoteWindowApp() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFocusTimer(null)}
+                  onClick={handleResetFocusTimer}
                   className="inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-[10.5px] font-semibold text-white"
                   style={{ backgroundColor: 'var(--note-accent)' }}
                 >

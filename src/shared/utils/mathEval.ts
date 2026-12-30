@@ -227,22 +227,28 @@ export function formatMathResult(value: number): string {
   return String(rounded);
 }
 
+const DATE_LIKE_RE = /^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}-\d{1,2}-\d{4}$/;
+
 export function detectInlineMath(lineText: string): MathEvaluation | null {
   const trimmed = lineText.trim();
   if (!trimmed) return null;
 
   let expr: string | null = null;
-  let mode: 'prefix' | 'suffix' | null = null;
+  let explicit = false;
 
   if (trimmed.startsWith('=')) {
     expr = trimmed.slice(1).trim();
-    mode = 'prefix';
+    explicit = true;
   } else if (trimmed.endsWith('=')) {
     expr = trimmed.slice(0, -1).trim();
-    mode = 'suffix';
+    explicit = true;
+  } else if (!trimmed.includes('=')) {
+    if (DATE_LIKE_RE.test(trimmed)) return null;
+    expr = trimmed;
   }
 
-  if (!expr || !mode) return null;
+  if (!expr) return null;
+  if (!explicit && !/\d/.test(expr)) return null;
   const value = evaluateMathExpression(expr);
   if (value === null) return null;
 

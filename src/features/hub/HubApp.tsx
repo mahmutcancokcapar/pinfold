@@ -27,6 +27,8 @@ import { UpdateBanner } from '@/features/hub/UpdateBanner';
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { useAppSettings } from '@/shared/hooks/useTheme';
 import { applyThemeMode, NOTE_PALETTE } from '@/shared/theme/palette';
+import { playReminderChime } from '@/shared/utils/sound';
+import { popExpiredFocusTimerNoteIds } from '@/shared/utils/timer';
 import type {
   Account,
   AppSettings,
@@ -165,11 +167,23 @@ export function HubApp() {
       }
     });
 
+    const timerWatch = window.setInterval(() => {
+      const expiredIds = popExpiredFocusTimerNoteIds();
+      if (expiredIds.length === 0) return;
+      if (settings.reminderSoundEnabled) {
+        playReminderChime();
+      }
+      for (const noteId of expiredIds) {
+        void pinfoldApi.openNoteWindow(noteId);
+      }
+    }, 2000);
+
     return () => {
+      window.clearInterval(timerWatch);
       void unlistenNotes.then((fn) => fn());
       void unlistenMissed.then((fn) => fn());
     };
-  }, [account, loadData]);
+  }, [account, loadData, settings.reminderSoundEnabled]);
 
   const handleCreateNote = useCallback(async () => {
     setTemplatesOpen(false);
