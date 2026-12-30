@@ -279,7 +279,7 @@ export function ScreenshotOverlayApp() {
     }
   }, [ready, redraw]);
 
-  const renderCroppedPngBytes = useCallback(async (): Promise<number[] | null> => {
+  const renderCroppedPngBytes = useCallback(async (includeAnnotations = true): Promise<number[] | null> => {
     const img = imageRef.current;
     if (!img || !selection || selection.w < 4 || selection.h < 4) return null;
 
@@ -308,30 +308,32 @@ export function ScreenshotOverlayApp() {
       outH,
     );
 
-    const mapPt = (p: Point): Point => ({
-      x: (p.x - selection.x) * scaleX,
-      y: (p.y - selection.y) * scaleY,
-    });
+    if (includeAnnotations) {
+      const mapPt = (p: Point): Point => ({
+        x: (p.x - selection.x) * scaleX,
+        y: (p.y - selection.y) * scaleY,
+      });
 
-    const strokeScale = (scaleX + scaleY) / 2;
-    for (const ann of annotations) {
-      const mapped: Annotation =
-        ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'circle'
-          ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
-          : ann.type === 'pen' || ann.type === 'highlighter' || ann.type === 'blur'
-            ? { ...ann, points: ann.points.map(mapPt) }
-            : { ...ann, pos: mapPt(ann.pos) };
+      const strokeScale = (scaleX + scaleY) / 2;
+      for (const ann of annotations) {
+        const mapped: Annotation =
+          ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'circle'
+            ? { ...ann, start: mapPt(ann.start), end: mapPt(ann.end) }
+            : ann.type === 'pen' || ann.type === 'highlighter' || ann.type === 'blur'
+              ? { ...ann, points: ann.points.map(mapPt) }
+              : { ...ann, pos: mapPt(ann.pos) };
 
-      renderAnnotation(
-        ctx,
-        mapped,
-        img,
-        strokeScale,
-        1,
-        1,
-        selection.x * scaleX,
-        selection.y * scaleY,
-      );
+        renderAnnotation(
+          ctx,
+          mapped,
+          img,
+          strokeScale,
+          1,
+          1,
+          selection.x * scaleX,
+          selection.y * scaleY,
+        );
+      }
     }
 
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -371,7 +373,7 @@ export function ScreenshotOverlayApp() {
     setOcrLoading(true);
     setOcrError(null);
     try {
-      const bytes = await renderCroppedPngBytes();
+      const bytes = await renderCroppedPngBytes(false);
       if (!bytes) return;
       const text = await pinfoldApi.extractTextFromPng(bytes);
       setOcrText(text);

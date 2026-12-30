@@ -73,6 +73,18 @@ export function HubApp() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const templateMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!templatesOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (templateMenuRef.current && !templateMenuRef.current.contains(event.target as Node)) {
+        setTemplatesOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [templatesOpen]);
 
   useEffect(() => {
     let active = true;
@@ -183,6 +195,8 @@ export function HubApp() {
           setConfirmBulkDelete(false);
         } else if (confirmEmptyTrash) {
           setConfirmEmptyTrash(false);
+        } else if (templatesOpen) {
+          setTemplatesOpen(false);
         } else if (shortcutsOpen) {
           setShortcutsOpen(false);
         } else if (settingsOpen) {
@@ -228,7 +242,7 @@ export function HubApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [account, confirmBulkDelete, confirmEmptyTrash, handleCreateNote, missedModalOpen, query, selectedIds.length, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen]);
+  }, [account, confirmBulkDelete, confirmEmptyTrash, handleCreateNote, missedModalOpen, query, selectedIds.length, setSettings, settings.hubLayout, settingsOpen, shortcutsOpen, templatesOpen]);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -352,7 +366,7 @@ export function HubApp() {
           }}
         >
           <div className="flex flex-col gap-5">
-            <div className="relative">
+            <div ref={templateMenuRef} className="relative">
               <div className="flex w-full overflow-hidden rounded-md shadow-xs">
                 <button
                   type="button"

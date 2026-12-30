@@ -126,3 +126,17 @@ pub fn extract_text_from_png(_png_bytes: &[u8]) -> AppResult<String> {
         "Yerel OCR bu işletim sisteminde desteklenmiyor.".to_string(),
     ))
 }
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+    use crate::capture::encode_rgba_to_png;
+
+    #[test]
+    fn windows_ocr_handles_blank_png_cleanly() {
+        let rgba = vec![255u8; 64 * 64 * 4];
+        let png = encode_rgba_to_png(64, 64, &rgba).expect("png");
+        let text = extract_text_from_png(&png).expect("ocr");
+        assert!(text.is_empty());
+    }
+}

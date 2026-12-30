@@ -140,10 +140,18 @@ export function NoteWindowApp() {
       }
     });
 
+    const unlistenMissed = pinfoldApi.onMissedReminders(() => {
+      if (!active) return;
+      void pinfoldApi.getActiveReminder(noteId).then((reminder) => {
+        if (active) setActiveReminder(reminder);
+      });
+    });
+
     return () => {
       active = false;
       void unlistenNote.then((fn) => fn());
       void unlistenReminder.then((fn) => fn());
+      void unlistenMissed.then((fn) => fn());
     };
   }, [noteId, hydrateFromNote]);
 

@@ -121,6 +121,37 @@ pub(crate) fn fetch_note_by_id(conn: &Connection, id: &str) -> AppResult<Note> {
     fetch_note_by_id_with_key(conn, id, None)
 }
 
+fn count_tasks_in_tiptap_json(raw: &str) -> (i64, i64) {
+    if raw.trim().is_empty() {
+        return (0, 0);
+    }
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return (0, 0);
+    };
+    fn visit(node: &serde_json::Value, completed: &mut i64, total: &mut i64) {
+        if node.get("type").and_then(|v| v.as_str()) == Some("taskItem") {
+            *total += 1;
+            if node
+                .get("attrs")
+                .and_then(|a| a.get("checked"))
+                .and_then(|c| c.as_bool())
+                == Some(true)
+            {
+                *completed += 1;
+            }
+        }
+        if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+            for child in children {
+                visit(child, completed, total);
+            }
+        }
+    }
+    let mut completed = 0;
+    let mut total = 0;
+    visit(&val, &mut completed, &mut total);
+    (completed, total)
+}
+
 impl Database {
     pub fn create_note(&self, input: CreateNoteInput) -> AppResult<Note> {
         let settings = self.get_settings()?;
@@ -129,6 +160,7 @@ impl Database {
         let title = input.title.unwrap_or_default();
         let content_json = input.content_json.unwrap_or_default();
         let content_text = input.content_text.unwrap_or_default();
+        let (tasks_completed, tasks_total) = count_tasks_in_tiptap_json(&content_json);
         let stored_title = self.encrypt_field(&title)?;
         let stored_json = self.encrypt_field(&content_json)?;
         let stored_text = self.encrypt_field(&content_text)?;
@@ -149,7 +181,7 @@ impl Database {
                     id, title, content_json, content_text, search_text, editor_mode, color,
                     is_pinned, is_archived, is_locked, tasks_completed, tasks_total,
                     deleted_at, created_at, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, 0, 0, NULL, ?8, ?9)",
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0, 0, ?8, ?9, NULL, ?10, ?11)",
                 params![
                     id,
                     stored_title,
@@ -158,6 +190,8 @@ impl Database {
                     search_text,
                     editor_mode.as_str(),
                     color,
+                    tasks_completed,
+                    tasks_total,
                     now,
                     now
                 ],

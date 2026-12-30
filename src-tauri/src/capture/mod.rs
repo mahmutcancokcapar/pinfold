@@ -180,9 +180,27 @@ pub fn create_note_from_ocr_text(app: &AppHandle, db: &Database, text: &str) -> 
     if trimmed.is_empty() {
         return Err(PinfoldError::Validation("Kaydedilecek metin boş.".to_string()));
     }
+    let paragraphs: Vec<serde_json::Value> = trimmed
+        .lines()
+        .map(|line| {
+            if line.is_empty() {
+                json!({ "type": "paragraph" })
+            } else {
+                json!({
+                    "type": "paragraph",
+                    "content": [{ "type": "text", "text": line }]
+                })
+            }
+        })
+        .collect();
+    let doc = json!({
+        "type": "doc",
+        "content": paragraphs
+    });
     let title = format!("OCR Metni — {}", Local::now().format("%d.%m.%Y %H:%M"));
     let note = db.create_note(CreateNoteInput {
         title: Some(title),
+        content_json: Some(doc.to_string()),
         content_text: Some(trimmed.to_string()),
         editor_mode: Some(EditorMode::Rich),
         open_window: Some(true),
