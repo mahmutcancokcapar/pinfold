@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator } from '@phosphor-icons/react';
 
 import { detectInlineMath, type MathEvaluation } from '@/shared/utils/mathEval';
+import { computeTextStats, type TextStats } from '@/shared/utils/wordCount';
 
 interface PlainNoteEditorProps {
   value: string;
@@ -31,6 +32,16 @@ export function PlainNoteEditor({
   const onFindCountRef = useRef(onFindMatchCountChange);
   onFindCountRef.current = onFindMatchCountChange;
   const [mathPreview, setMathPreview] = useState<MathEvaluation | null>(null);
+  const [textStats, setTextStats] = useState<TextStats>(() => computeTextStats(value, false));
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (el && el.selectionStart !== el.selectionEnd) {
+      setTextStats(computeTextStats(value.slice(el.selectionStart, el.selectionEnd), true));
+    } else {
+      setTextStats(computeTextStats(value, false));
+    }
+  }, [value]);
 
   const matches = useMemo(() => {
     const needle = findQuery.trim().toLocaleLowerCase('tr-TR');
@@ -68,13 +79,17 @@ export function PlainNoteEditor({
     }
   }, [findActiveIndex, findNavNonce, matches]);
 
-  const syncMath = useCallback(
-    (text: string, cursor: number) => {
-      const { line } = getLineBounds(text, cursor);
-      setMathPreview(detectInlineMath(line));
-    },
-    [],
-  );
+  const syncCursorHints = useCallback((el: HTMLTextAreaElement, text: string) => {
+    const selStart = el.selectionStart ?? text.length;
+    const selEnd = el.selectionEnd ?? selStart;
+    const { line } = getLineBounds(text, selStart);
+    setMathPreview(detectInlineMath(line));
+    if (selStart !== selEnd) {
+      setTextStats(computeTextStats(text.slice(selStart, selEnd), true));
+    } else {
+      setTextStats(computeTextStats(text, false));
+    }
+  }, []);
 
   const applyInlineMath = useCallback((): boolean => {
     const el = textareaRef.current;
@@ -103,10 +118,11 @@ export function PlainNoteEditor({
         value={value}
         onChange={(e) => {
           onChange(e.target.value);
-          syncMath(e.target.value, e.target.selectionStart ?? e.target.value.length);
+          syncCursorHints(e.currentTarget, e.target.value);
         }}
-        onClick={(e) => syncMath(value, e.currentTarget.selectionStart ?? 0)}
-        onKeyUp={(e) => syncMath(value, e.currentTarget.selectionStart ?? 0)}
+        onClick={(e) => syncCursorHints(e.currentTarget, value)}
+        onKeyUp={(e) => syncCursorHints(e.currentTarget, value)}
+        onSelect={(e) => syncCursorHints(e.currentTarget, value)}
         onKeyDown={(e) => {
           if (e.key === 'Tab' && !e.shiftKey) {
             if (applyInlineMath()) {
@@ -123,28 +139,45 @@ export function PlainNoteEditor({
         }}
       />
 
-      {mathPreview && (
+      {(mathPreview || textStats.chars > 0) && (
         <div
-          className="flex items-center justify-end border-t px-2.5 py-1"
+          className="flex items-center justify-between gap-2 border-t px-2.5 py-1"
           style={{ borderColor: 'var(--note-border)' }}
         >
-          <button
-            type="button"
-            title="Sonucu satıra yaz (Tab)"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              applyInlineMath();
-            }}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition-opacity hover:opacity-85"
-            style={{
-              backgroundColor: 'rgba(184, 116, 42, 0.16)',
-              color: 'var(--note-accent)',
-            }}
-          >
-            <Calculator size={12} />
-            <span>= {mathPreview.formatted}</span>
-            <span className="text-[9.5px] opacity-70">Tab</span>
-          </button>
+          {textStats.chars > 0 ? (
+            <span
+              title={textStats.isSelection ? 'Seçili metin (kelime · karakter)' : 'Toplam kelime ve karakter'}
+              className="font-mono text-[10px] tabular-nums"
+              style={{
+                color: textStats.isSelection ? 'var(--note-accent)' : 'var(--note-muted)',
+                opacity: textStats.isSelection ? 0.95 : 0.65,
+              }}
+            >
+              {textStats.words} klm · {textStats.chars} krk
+            </span>
+          ) : (
+            <span />
+          )}
+
+          {mathPreview && (
+            <button
+              type="button"
+              title="Sonucu satıra yaz (Tab)"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                applyInlineMath();
+              }}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: 'rgba(184, 116, 42, 0.16)',
+                color: 'var(--note-accent)',
+              }}
+            >
+              <Calculator size={12} />
+              <span>= {mathPreview.formatted}</span>
+              <span className="text-[9.5px] opacity-70">Tab</span>
+            </button>
+          )}
         </div>
       )}
     </div>

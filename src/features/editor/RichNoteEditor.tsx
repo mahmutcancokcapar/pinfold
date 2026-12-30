@@ -36,6 +36,7 @@ import {
 
 import { pinfoldApi } from '@/shared/api/pinfold';
 import { detectInlineMath, type MathEvaluation } from '@/shared/utils/mathEval';
+import { computeTextStats, type TextStats } from '@/shared/utils/wordCount';
 
 export interface RichEditorPayload {
   contentJson: string;
@@ -307,14 +308,25 @@ export function RichNoteEditor({
   onFindCountRef.current = onFindMatchCountChange;
   const editorRef = useRef<Editor | null>(null);
   const [mathPreview, setMathPreview] = useState<MathEvaluation | null>(null);
+  const [textStats, setTextStats] = useState<TextStats>(() =>
+    computeTextStats(initialText, false),
+  );
 
-  const syncMathPreview = useCallback((instance: Editor) => {
-    const { $from } = instance.state.selection;
+  const syncEditorHints = useCallback((instance: Editor) => {
+    const { selection } = instance.state;
+    const { $from } = selection;
     if (!$from.parent.isTextblock) {
       setMathPreview(null);
-      return;
+    } else {
+      setMathPreview(detectInlineMath($from.parent.textContent));
     }
-    setMathPreview(detectInlineMath($from.parent.textContent));
+
+    if (!selection.empty) {
+      const selected = instance.state.doc.textBetween(selection.from, selection.to, ' ');
+      setTextStats(computeTextStats(selected, true));
+    } else {
+      setTextStats(computeTextStats(instance.getText({ blockSeparator: '\n' }), false));
+    }
   }, []);
 
   const applyInlineMath = useCallback((instance: Editor): boolean => {
@@ -405,7 +417,7 @@ export function RichNoteEditor({
     onUpdate: ({ editor: instance }) => {
       const doc = instance.getJSON();
       const { completed, total } = countTaskItems(doc);
-      syncMathPreview(instance);
+      syncEditorHints(instance);
       const findState = findPluginKey.getState(instance.state);
       if (findState && findState.query.trim()) {
         onFindCountRef.current?.(findState.matches.length);
@@ -418,7 +430,7 @@ export function RichNoteEditor({
       });
     },
     onSelectionUpdate: ({ editor: instance }) => {
-      syncMathPreview(instance);
+      syncEditorHints(instance);
     },
   });
 
@@ -559,6 +571,19 @@ export function RichNoteEditor({
               <span>= {mathPreview.formatted}</span>
               <span className="text-[9.5px] opacity-70">Tab</span>
             </button>
+          )}
+
+          {textStats.chars > 0 && !mathPreview && (
+            <span
+              title={textStats.isSelection ? 'Seçili metin (kelime · karakter)' : 'Toplam kelime ve karakter'}
+              className="shrink-0 font-mono text-[10px] tabular-nums"
+              style={{
+                color: textStats.isSelection ? 'var(--note-accent)' : 'var(--note-muted)',
+                opacity: textStats.isSelection ? 0.95 : 0.65,
+              }}
+            >
+              {textStats.words} klm · {textStats.chars} krk
+            </span>
           )}
 
           {tasksTotal > 0 && (
