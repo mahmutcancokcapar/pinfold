@@ -50,8 +50,9 @@ Günlük çalışırken aldığımız hızlı notlar, ekran görüntüleri, kıs
 
 ### 1. Çok Pencereli Yapışkan Notlar & Hub
 - Her not masaüstünde bağımsız pencere olarak açılır; konumu, boyutu, rengi, şeffaflığı, **Her Zaman Üstte (Pin)** ve **Başlığa Katlama (Roll-up)** durumu hatırlanır.
-- **Hibrit Editör:** Markdown kısayolları (`#`, `-`, `[]`, `**kalın**`, kod blokları), görev ilerleme sayacı (`2/3`), görsel yapıştırma/sürükle-bırak ve tek tuşla **Düz Metin** modu.
-- **Türkçe Tam Metin Arama:** `ı/İ`, `ş/s`, `ğ/g`, `ç/c`, `ö/o`, `ü/u` duyarsız anlık arama, renk filtreleri, `#etiket` sistemi, toplu seçim, hatırlatıcılar ve sürüm geçmişi.
+- **Hibrit Editör & Verimlilik Araçları:** Markdown kısayolları (`#`, `-`, `[]`, `**kalın**`, kod blokları), görev ilerleme sayacı (`2/3`), görsel/video yapıştırma, tek tuşla **Düz Metin** modu, **Not İçi Arama (`Ctrl+F`)**, **Not İçi Anlık Hesaplama** (`1450 + 20%` → `Tab`), sessiz **kelime/karakter sayacı** ve **Not Başlığında Mini Odak Sayacı** (`Ctrl+Shift+T`).
+- **Yerleşik Şablonlar & Tekrarlı Hatırlatıcılar:** Tek tıkla **Günlük Plan**, **Toplantı Notu**, **Teknik / Bug Notu** veya **Görev Listesi** başlat; hatırlatıcıları **Her gün**, **Hafta içi** veya **Haftalık** tekrarlayacak şekilde kur.
+- **Türkçe Tam Metin Arama:** `ı/İ`, `ş/s`, `ğ/g`, `ç/c`, `ö/o`, `ü/u` duyarsız anlık arama, renk filtreleri, `#etiket` sistemi, toplu seçim ve sürüm geçmişi.
 
 ### 2. Hassas Notlar İçin PIN Kilidi & Yerel Hesap İzolasyonu
 Aynı bilgisayarı paylaşan farklı kişiler kendi yerel hesaplarıyla giriş yapabilir. Hassas notlarını ayrıca PIN ile kilitleyebilir, tek tıkla kilidi açabilirsin. Kilitli notlar arama indeksinden de otomatik dışlanır.
@@ -70,9 +71,10 @@ Kopyaladığın son 200 metin, kod parçası, link, HEX renk ve görsel şifreli
   <img src="./docs/screenshots/clipboard.png" alt="Pinfold Pano Yöneticisi" width="520" />
 </p>
 
-### 4. Etkileşimli Ekran Görüntüsü & MP4 Ekran Videosu Kaydı
-Tek tuşla ekranın tamamını veya seçtiğin bir bölgeyi yakala; **Fotoğraf** veya **Video** modunda çalış:
-- **Fotoğraf modu:** Taşınabilir/boyutlandırılabilir **ok, dikdörtgen, çember, metin, vurgulayıcı, kalem** ve **serbest mozaik sansür fırçası**. `Ctrl+C` (`⌘C`) ile panoya kopyala, `Enter` ile hem panoya kopyalayıp hem yeni şifreli nota kaydet.
+### 4. Etkileşimli Ekran Görüntüsü, Yerel OCR, Renk Seçici & MP4 Ekran Videosu
+Tek tuşla ekranın tamamını veya seçtiğin bir bölgeyi yakala; **Fotoğraf**, **Video** veya **Renk Al** modunda çalış:
+- **Fotoğraf modu & Yerel OCR:** Taşınabilir/boyutlandırılabilir **ok, dikdörtgen, çember, metin, vurgulayıcı, kalem** ve **serbest mozaik sansür fırçası**. **Metni Çıkar** ile internet olmadan (Windows `OcrEngine` / macOS `Vision`) seçili bölgeden metin oku, önizlemede düzenle, panoya kopyala veya yeni nota kaydet. `Ctrl+C` (`⌘C`) ile görseli panoya kopyala, `Enter` ile yeni şifreli nota kaydet.
+- **Büyüteçli Renk Seçici (Eyedropper):** `F3` üst barından veya Pano penceresinden açılan 11×11 piksellik büyüteçle ekrandaki herhangi bir pikselin `#HEX` (sol tık) veya `rgb(...)` (`Shift+Tıkla`) kodunu anında panoya kopyala.
 - **MP4 Video kaydı (FFmpeg'siz, yerel donanım kodlayıcısı):**
   - 30/60 FPS yüksek kaliteli **H.264 + AAC `.mp4`**, isteğe bağlı **fare imleci** ve sol/sağ tık animasyonlu **tıklama halkası (Click Ripple)**.
   - Bağımsız **Mikrofon** ve **Sistem Sesi** kontrolü (4 kombinasyonun tamamı + kayıt sırasında canlı mikrofon susturma).
@@ -109,7 +111,8 @@ En güncel sürümü **[GitHub Releases](https://github.com/mahmutcancokcapar/pi
 | Pano Geçmişi (Aç / Yapıştır) | `Alt+V` | `⌥V` |
 | Hub'ı Öne Getir / Gizle | `Alt+Shift+H` | `⌥⇧H` |
 | Açık Not Pencerelerini Topla | `Alt+Shift+G` | `⌥⇧G` |
-| Yeni Not / Ara / Ayarlar / Kısayollar | `Ctrl+N` / `K` / `,` / `/` | `⌘N` / `K` / `,` / `/` |
+| Yeni Not / Hub Ara / Ayarlar / Kısayollar | `Ctrl+N` / `K` / `,` / `/` | `⌘N` / `K` / `,` / `/` |
+| Not İçi Ara / Odak Sayacı | `Ctrl+F` / `Ctrl+Shift+T` | `⌘F` / `⌘⇧T` |
 
 ---
 
