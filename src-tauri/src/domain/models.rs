@@ -82,6 +82,7 @@ pub struct NoteReminder {
     pub remind_at: String,
     pub status: ReminderStatus,
     pub sound_enabled: bool,
+    pub repeat_rule: String,
     pub snoozed_until: Option<String>,
     pub fired_at: Option<String>,
     pub created_at: String,
@@ -103,6 +104,7 @@ pub struct UpsertReminderInput {
     pub note_id: String,
     pub remind_at: String,
     pub sound_enabled: Option<bool>,
+    pub repeat_rule: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

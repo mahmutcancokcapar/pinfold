@@ -3,6 +3,7 @@ import { save } from '@tauri-apps/plugin-dialog';
 import {
   Archive,
   ArrowCounterClockwise,
+  CaretDown,
   Hash,
   ListBullets,
   MagnifyingGlass,
@@ -19,6 +20,7 @@ import { AuthScreen } from '@/features/auth/AuthScreen';
 import { HubTitlebar } from '@/features/hub/HubTitlebar';
 import { MissedRemindersModal } from '@/features/hub/MissedRemindersModal';
 import { NoteCard } from '@/features/hub/NoteCard';
+import { BUILTIN_NOTE_TEMPLATES, type NoteTemplate } from '@/features/hub/noteTemplates';
 import { SettingsDrawer } from '@/features/hub/SettingsDrawer';
 import { ShortcutsModal } from '@/features/hub/ShortcutsModal';
 import { UpdateBanner } from '@/features/hub/UpdateBanner';
@@ -68,6 +70,7 @@ export function HubApp() {
   const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -157,11 +160,17 @@ export function HubApp() {
   }, [account, loadData]);
 
   const handleCreateNote = useCallback(async () => {
+    setTemplatesOpen(false);
     await pinfoldApi.createNote({
       color: colorFilter ?? settings.defaultColor,
       openWindow: true,
     });
   }, [colorFilter, settings.defaultColor]);
+
+  const handleCreateFromTemplate = useCallback(async (template: NoteTemplate) => {
+    setTemplatesOpen(false);
+    await pinfoldApi.createNote(template.build());
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -343,15 +352,64 @@ export function HubApp() {
           }}
         >
           <div className="flex flex-col gap-5">
-            <button
-              type="button"
-              onClick={() => void handleCreateNote()}
-              className="flex w-full items-center justify-center gap-2 rounded-md px-3.5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-all hover:brightness-105 active:scale-[0.99]"
-              style={{ backgroundColor: 'var(--hub-accent)' }}
-            >
-              <Plus size={16} weight="bold" />
-              <span>Yeni Not</span>
-            </button>
+            <div className="relative">
+              <div className="flex w-full overflow-hidden rounded-md shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => void handleCreateNote()}
+                  className="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-[13.5px] font-semibold text-white transition-all hover:brightness-105 active:scale-[0.99]"
+                  style={{ backgroundColor: 'var(--hub-accent)' }}
+                >
+                  <Plus size={16} weight="bold" />
+                  <span>Yeni Not</span>
+                </button>
+                <button
+                  type="button"
+                  title="Şablondan Oluştur"
+                  onClick={() => setTemplatesOpen((prev) => !prev)}
+                  className="flex w-8 items-center justify-center border-l border-white/20 text-white transition-all hover:brightness-110"
+                  style={{ backgroundColor: 'var(--hub-accent)' }}
+                >
+                  <CaretDown size={13.5} weight="bold" />
+                </button>
+              </div>
+
+              {templatesOpen && (
+                <div
+                  className="absolute top-12 right-0 left-0 z-30 flex flex-col gap-0.5 rounded-md border p-1.5"
+                  style={{
+                    backgroundColor: 'var(--hub-surface)',
+                    borderColor: 'var(--hub-border-strong)',
+                    boxShadow: 'var(--shadow-popover)',
+                  }}
+                >
+                  <span
+                    className="px-2 py-1 text-[10px] font-semibold tracking-wider uppercase"
+                    style={{ color: 'var(--hub-ink-subtle)' }}
+                  >
+                    Şablondan Başla
+                  </span>
+                  {BUILTIN_NOTE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => void handleCreateFromTemplate(tpl)}
+                      className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      <span className="text-xs font-semibold" style={{ color: 'var(--hub-ink)' }}>
+                        {tpl.name}
+                      </span>
+                      <span
+                        className="text-[10.5px] leading-snug"
+                        style={{ color: 'var(--hub-ink-muted)' }}
+                      >
+                        {tpl.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <nav className="flex flex-col gap-1">
               {VIEW_ITEMS.map((item) => {

@@ -279,6 +279,10 @@ pub fn run() {
             commands::save_recorded_video,
             commands::attach_recorded_video_to_note,
             commands::close_video_preview,
+            commands::extract_text_from_png,
+            commands::copy_text_and_close_overlay,
+            commands::create_note_from_ocr_text,
+            commands::open_color_picker,
         ])
         .run(tauri::generate_context!())
         .expect("Pinfold başlatılırken hata oluştu");

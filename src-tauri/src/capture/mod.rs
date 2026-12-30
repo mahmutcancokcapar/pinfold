@@ -1,3 +1,5 @@
+pub mod ocr;
+
 use std::borrow::Cow;
 use std::io::Cursor;
 use std::sync::Mutex;
@@ -115,6 +117,10 @@ pub(crate) fn media_url_for_attachment(file_name: &str) -> String {
 }
 
 pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
+    start_screenshot_overlay_with_mode(app, None)
+}
+
+pub fn start_screenshot_overlay_with_mode(app: &AppHandle, mode: Option<&str>) -> AppResult<()> {
     if app
         .get_webview_window(windows::SCREENSHOT_OVERLAY_LABEL)
         .is_some()
@@ -154,7 +160,40 @@ pub fn start_screenshot_overlay(app: &AppHandle) -> AppResult<()> {
         },
     );
 
-    windows::open_screenshot_overlay_window(app)
+    windows::open_screenshot_overlay_window_with_mode(app, mode)
+}
+
+pub fn copy_text_and_close_overlay(app: &AppHandle, text: &str) -> AppResult<()> {
+    let mut clipboard = Clipboard::new()
+        .map_err(|e| PinfoldError::Window(format!("Panoya erişilemedi: {}", e)))?;
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|e| PinfoldError::Window(format!("Metin panoya kopyalanamadı: {}", e)))?;
+
+    app.state::<PendingCaptureState>().clear();
+    let _ = windows::close_screenshot_overlay_window(app);
+    Ok(())
+}
+
+pub fn create_note_from_ocr_text(app: &AppHandle, db: &Database, text: &str) -> AppResult<Note> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Err(PinfoldError::Validation("Kaydedilecek metin boş.".to_string()));
+    }
+    let title = format!("OCR Metni — {}", Local::now().format("%d.%m.%Y %H:%M"));
+    let note = db.create_note(CreateNoteInput {
+        title: Some(title),
+        content_text: Some(trimmed.to_string()),
+        editor_mode: Some(EditorMode::Rich),
+        open_window: Some(true),
+        ..Default::default()
+    })?;
+
+    app.state::<PendingCaptureState>().clear();
+    let _ = windows::close_screenshot_overlay_window(app);
+    let _ = windows::open_or_focus_note_window(app, db, &note);
+    let _ = app.emit(EVENT_NOTES_CHANGED, &note.id);
+    Ok(note)
 }
 
 pub fn copy_png_to_clipboard_only(app: &AppHandle, png_bytes: &[u8]) -> AppResult<()> {

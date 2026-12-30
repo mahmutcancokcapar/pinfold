@@ -19,6 +19,8 @@ export type ExportFormat = 'md' | 'txt' | 'html';
 
 export type ReminderStatus = 'pending' | 'fired' | 'missed' | 'completed' | 'dismissed';
 
+export type RepeatRule = 'none' | 'daily' | 'weekdays' | 'weekly';
+
 export interface NoteWindowState {
   noteId: string;
   isOpen: boolean;
@@ -79,6 +81,7 @@ export interface NoteReminder {
   remindAt: string;
   status: ReminderStatus;
   soundEnabled: boolean;
+  repeatRule: RepeatRule;
   snoozedUntil: string | null;
   firedAt: string | null;
   createdAt: string;
@@ -96,6 +99,7 @@ export interface UpsertReminderInput {
   noteId: string;
   remindAt: string;
   soundEnabled?: boolean;
+  repeatRule?: RepeatRule;
 }
 
 export interface Account {

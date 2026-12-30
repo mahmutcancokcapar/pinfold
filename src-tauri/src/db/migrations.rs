@@ -30,6 +30,10 @@ const MIGRATIONS: &[Migration] = &[
         version: 5,
         sql: include_str!("../../migrations/0005_clipboard_label.sql"),
     },
+    Migration {
+        version: 6,
+        sql: include_str!("../../migrations/0006_v12_features.sql"),
+    },
 ];
 
 impl Database {

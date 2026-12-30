@@ -1,6 +1,19 @@
-import { ArrowSquareOut, BellRinging, Check, Clock, X } from '@phosphor-icons/react';
+import { ArrowSquareOut, ArrowsClockwise, BellRinging, Check, Clock, X } from '@phosphor-icons/react';
 
-import type { ReminderWithNote } from '@/shared/types/note';
+import type { ReminderWithNote, RepeatRule } from '@/shared/types/note';
+
+function repeatLabel(rule: RepeatRule): string | null {
+  switch (rule) {
+    case 'daily':
+      return 'Her gün';
+    case 'weekdays':
+      return 'Hafta içi';
+    case 'weekly':
+      return 'Haftalık';
+    default:
+      return null;
+  }
+}
 
 interface MissedRemindersModalProps {
   items: ReminderWithNote[];
@@ -78,9 +91,20 @@ export function MissedRemindersModal({
                       ? 'Kilitli not'
                       : item.noteTitle.trim() || 'Başlıksız not'}
                   </div>
-                  <div className="mt-0.5 inline-flex items-center gap-1 text-[11.5px]" style={{ color: 'var(--note-muted)' }}>
-                    <Clock size={11.5} />
-                    <span>{formatDueTime(item.reminder.remindAt)}</span>
+                  <div className="mt-0.5 inline-flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--note-muted)' }}>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={11.5} />
+                      <span>{formatDueTime(item.reminder.remindAt)}</span>
+                    </span>
+                    {repeatLabel(item.reminder.repeatRule) && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{ backgroundColor: 'rgba(128, 120, 108, 0.14)', color: 'var(--note-accent)' }}
+                      >
+                        <ArrowsClockwise size={10} />
+                        {repeatLabel(item.reminder.repeatRule)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button

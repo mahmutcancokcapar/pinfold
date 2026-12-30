@@ -420,7 +420,7 @@ pub fn complete_reminder(
     reminder_id: String,
 ) -> AppResult<NoteReminder> {
     let db = sessions.active_db()?;
-    let reminder = db.update_reminder_status(&reminder_id, "completed")?;
+    let reminder = db.complete_reminder(&reminder_id)?;
     if let Ok(missed) = db.list_missed_reminders() {
         let _ = app.emit(scheduler::EVENT_MISSED_REMINDERS, &missed);
     }
@@ -1001,4 +1001,37 @@ pub fn close_video_preview(app: AppHandle, recorder: State<'_, RecorderState>) -
     recorder.clear_pending_video();
     windows::close_video_preview_window(&app);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn extract_text_from_png(png_bytes: Vec<u8>) -> AppResult<String> {
+    tauri::async_runtime::spawn_blocking(move || capture::ocr::extract_text_from_png(&png_bytes))
+        .await
+        .map_err(|e| PinfoldError::Window(format!("OCR görevi başarısız: {}", e)))?
+}
+
+#[tauri::command]
+pub fn copy_text_and_close_overlay(app: AppHandle, text: String) -> AppResult<()> {
+    capture::copy_text_and_close_overlay(&app, &text)
+}
+
+#[tauri::command]
+pub async fn create_note_from_ocr_text(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+    text: String,
+) -> AppResult<Note> {
+    let db = sessions.active_db()?;
+    capture::create_note_from_ocr_text(&app, &db, &text)
+}
+
+#[tauri::command]
+pub async fn open_color_picker(
+    app: AppHandle,
+    sessions: State<'_, SessionManager>,
+) -> AppResult<()> {
+    let _ = sessions.active_db()?;
+    let _ = windows::close_clipboard_window(&app);
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    capture::start_screenshot_overlay_with_mode(&app, Some("eyedropper"))
 }

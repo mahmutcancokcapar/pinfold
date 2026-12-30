@@ -10,12 +10,15 @@ import {
   Crop,
   Cursor,
   CursorClick,
+  Eyedropper,
   EyeSlash,
   Highlighter,
   Microphone,
   MicrophoneSlash,
+  NotePencil,
   PencilSimple,
   Record,
+  Scan,
   SpeakerHigh,
   SpeakerSlash,
   Square,
@@ -54,13 +57,35 @@ type Interaction =
   | { mode: 'move'; index: number; originPt: Point; originAnn: Annotation }
   | { mode: 'resize'; index: number; handle: HandleId; originPt: Point; originAnn: Annotation };
 
+interface PickedColor {
+  x: number;
+  y: number;
+  hex: string;
+  rgb: string;
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) => n.toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 export function ScreenshotOverlayApp() {
+  const initialEyedropper =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mode') === 'eyedropper';
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const textOpenedAtRef = useRef<number>(0);
 
   const [ready, setReady] = useState(false);
+  const [eyedropperActive, setEyedropperActive] = useState(initialEyedropper);
+  const [pickedColor, setPickedColor] = useState<PickedColor | null>(null);
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrText, setOcrText] = useState<string | null>(null);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const [selection, setSelection] = useState<SelectionRect | null>(null);
   const [dragStart, setDragStart] = useState<Point | null>(null);
   const [phase, setPhase] = useState<'selecting' | 'annotating'>('selecting');
@@ -98,6 +123,14 @@ export function ScreenshotOverlayApp() {
       img.onload = () => {
         if (!active) return;
         imageRef.current = img;
+        const off = document.createElement('canvas');
+        off.width = img.naturalWidth;
+        off.height = img.naturalHeight;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        if (octx) {
+          octx.drawImage(img, 0, 0);
+          sourceCanvasRef.current = off;
+        }
         setReady(true);
       };
       img.src = payload.imageUrl;
@@ -126,6 +159,79 @@ export function ScreenshotOverlayApp() {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.drawImage(img, 0, 0, vw, vh);
+
+    if (eyedropperActive) {
+      if (pickedColor && sourceCanvasRef.current) {
+        const scaleX = img.naturalWidth / vw;
+        const scaleY = img.naturalHeight / vh;
+        const srcX = Math.max(0, Math.min(img.naturalWidth - 1, Math.round(pickedColor.x * scaleX)));
+        const srcY = Math.max(0, Math.min(img.naturalHeight - 1, Math.round(pickedColor.y * scaleY)));
+
+        const loupeSize = 110;
+        const gridCells = 11;
+        const half = Math.floor(gridCells / 2);
+        const offsetX = pickedColor.x + 22 + loupeSize > vw ? -loupeSize - 22 : 22;
+        const offsetY = pickedColor.y + 22 + loupeSize + 44 > vh ? -loupeSize - 58 : 22;
+        const lx = pickedColor.x + offsetX;
+        const ly = pickedColor.y + offsetY;
+
+        ctx.save();
+        ctx.fillStyle = '#181613';
+        ctx.fillRect(lx - 2, ly - 2, loupeSize + 4, loupeSize + 4);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          sourceCanvasRef.current,
+          srcX - half,
+          srcY - half,
+          gridCells,
+          gridCells,
+          lx,
+          ly,
+          loupeSize,
+          loupeSize,
+        );
+
+        const cellSize = loupeSize / gridCells;
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 0.5;
+        for (let i = 1; i < gridCells; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(lx + i * cellSize, ly);
+          ctx.lineTo(lx + i * cellSize, ly + loupeSize);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(lx, ly + i * cellSize);
+          ctx.lineTo(lx + loupeSize, ly + i * cellSize);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lx + half * cellSize, ly + half * cellSize, cellSize, cellSize);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(lx, ly, loupeSize, loupeSize);
+
+        ctx.fillStyle = 'rgba(24, 22, 19, 0.94)';
+        ctx.fillRect(lx - 2, ly + loupeSize + 4, loupeSize + 4, 38);
+        ctx.fillStyle = pickedColor.hex;
+        ctx.fillRect(lx + 4, ly + loupeSize + 10, 18, 18);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lx + 4, ly + loupeSize + 10, 18, 18);
+
+        ctx.fillStyle = '#f5f2eb';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        ctx.textBaseline = 'top';
+        ctx.fillText(pickedColor.hex, lx + 28, ly + loupeSize + 10);
+        ctx.fillStyle = '#a8a29e';
+        ctx.font = '500 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(pickedColor.rgb, lx + 28, ly + loupeSize + 24);
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
 
     const imgScaleX = img.naturalWidth / vw;
     const imgScaleY = img.naturalHeight / vh;
@@ -165,7 +271,7 @@ export function ScreenshotOverlayApp() {
     }
 
     ctx.restore();
-  }, [annotations, draftAnnotation, editingTextIndex, selectedIndex, selection]);
+  }, [annotations, draftAnnotation, editingTextIndex, eyedropperActive, pickedColor, selectedIndex, selection]);
 
   useEffect(() => {
     if (ready) {
@@ -260,6 +366,26 @@ export function ScreenshotOverlayApp() {
     }
   }, [committing, renderCroppedPngBytes]);
 
+  const handleExtractOcr = useCallback(async () => {
+    if (ocrLoading || committing) return;
+    setOcrLoading(true);
+    setOcrError(null);
+    try {
+      const bytes = await renderCroppedPngBytes();
+      if (!bytes) return;
+      const text = await pinfoldApi.extractTextFromPng(bytes);
+      setOcrText(text);
+      if (!text.trim()) {
+        setOcrError('Seçilen bölgede okunabilir metin bulunamadı.');
+      }
+    } catch (err: unknown) {
+      setOcrText('');
+      setOcrError(String(err));
+    } finally {
+      setOcrLoading(false);
+    }
+  }, [committing, ocrLoading, renderCroppedPngBytes]);
+
   const beginVideoCountdown = useCallback(() => {
     if (!selection || selection.w < 32 || selection.h < 32 || countdown !== null) return;
     setSelectedIndex(null);
@@ -313,9 +439,20 @@ export function ScreenshotOverlayApp() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (textInputPos) return;
+      if (ocrText !== null) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setOcrText(null);
+          setOcrError(null);
+        }
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (countdown !== null) {
+        if (eyedropperActive && !initialEyedropper) {
+          setEyedropperActive(false);
+          setPickedColor(null);
+        } else if (countdown !== null) {
           setCountdown(null);
         } else if (selectedIndex !== null) {
           setSelectedIndex(null);
@@ -349,7 +486,7 @@ export function ScreenshotOverlayApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [beginVideoCountdown, captureMode, countdown, handleCommit, handleCopyOnly, handleDeleteSelected, phase, selectedIndex, selection, textInputPos]);
+  }, [beginVideoCountdown, captureMode, countdown, eyedropperActive, handleCommit, handleCopyOnly, handleDeleteSelected, initialEyedropper, ocrText, phase, selectedIndex, selection, textInputPos]);
 
   const findTopAnnotationAt = useCallback(
     (pt: Point): number | null => {
@@ -365,9 +502,40 @@ export function ScreenshotOverlayApp() {
     [annotations],
   );
 
+  const sampleColorAt = useCallback((clientX: number, clientY: number): PickedColor | null => {
+    const img = imageRef.current;
+    const off = sourceCanvasRef.current;
+    if (!img || !off) return null;
+    const scaleX = img.naturalWidth / window.innerWidth;
+    const scaleY = img.naturalHeight / window.innerHeight;
+    const sx = Math.max(0, Math.min(img.naturalWidth - 1, Math.round(clientX * scaleX)));
+    const sy = Math.max(0, Math.min(img.naturalHeight - 1, Math.round(clientY * scaleY)));
+    const octx = off.getContext('2d', { willReadFrequently: true });
+    if (!octx) return null;
+    const data = octx.getImageData(sx, sy, 1, 1).data;
+    const r = data[0] ?? 0;
+    const g = data[1] ?? 0;
+    const b = data[2] ?? 0;
+    return {
+      x: clientX,
+      y: clientY,
+      hex: rgbToHex(r, g, b),
+      rgb: `rgb(${r}, ${g}, ${b})`,
+    };
+  }, []);
+
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (event.button !== 0 || textInputPos) return;
+    if (event.button !== 0 || textInputPos || ocrText !== null) return;
     const pt = { x: event.clientX, y: event.clientY };
+
+    if (eyedropperActive) {
+      const sample = sampleColorAt(pt.x, pt.y);
+      if (sample) {
+        const value = event.shiftKey ? sample.rgb : sample.hex;
+        void pinfoldApi.copyTextAndCloseOverlay(value);
+      }
+      return;
+    }
 
     if (phase === 'selecting') {
       setDragStart(pt);
@@ -484,6 +652,11 @@ export function ScreenshotOverlayApp() {
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = { x: event.clientX, y: event.clientY };
+
+    if (eyedropperActive) {
+      setPickedColor(sampleColorAt(pt.x, pt.y));
+      return;
+    }
 
     if (phase === 'selecting' && dragStart) {
       setSelection(normalizeRect(dragStart, pt));
@@ -686,8 +859,9 @@ export function ScreenshotOverlayApp() {
     { id: 'blur', label: 'Sansür / Bulanıklaştır', icon: EyeSlash },
   ];
 
-  const canvasCursor =
-    phase === 'selecting'
+  const canvasCursor = eyedropperActive
+    ? 'crosshair'
+    : phase === 'selecting'
       ? 'crosshair'
       : hoverCursor ?? (tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair');
 
@@ -703,7 +877,37 @@ export function ScreenshotOverlayApp() {
         style={{ cursor: canvasCursor }}
       />
 
-      {phase === 'selecting' && !dragStart && (
+      {eyedropperActive && (
+        <div
+          className="fixed top-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md border px-4 py-2 text-xs font-medium"
+          style={{
+            backgroundColor: 'rgba(28, 26, 23, 0.94)',
+            borderColor: 'rgba(255, 255, 255, 0.14)',
+            color: '#f5f2eb',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+          }}
+        >
+          <Eyedropper size={14} style={{ color: '#fcd34d' }} />
+          <span>Sol tık: HEX kopyala · Shift+Tıkla: RGB kopyala</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (initialEyedropper) {
+                void pinfoldApi.cancelScreenshotOverlay();
+              } else {
+                setEyedropperActive(false);
+                setPickedColor(null);
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"
+          >
+            <X size={13} />
+            <span>Kapat (Esc)</span>
+          </button>
+        </div>
+      )}
+
+      {!eyedropperActive && phase === 'selecting' && !dragStart && (
         <div
           className="fixed top-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md border px-4 py-2 text-xs font-medium"
           style={{
@@ -721,6 +925,14 @@ export function ScreenshotOverlayApp() {
           >
             <ArrowsOut size={13.5} />
             <span>Tam Ekran</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEyedropperActive(true)}
+            className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-neutral-100 transition-colors hover:bg-white/18"
+          >
+            <Eyedropper size={13.5} />
+            <span>Renk Al</span>
           </button>
           <button
             type="button"
@@ -937,10 +1149,21 @@ export function ScreenshotOverlayApp() {
               <>
                 <button
                   type="button"
-                  title="Panoya Kopyala (Ctrl+C)"
-                  disabled={committing}
-                  onClick={() => void handleCopyOnly()}
+                  title="Seçili Bölgeden Metin Çıkar (Yerel OCR)"
+                  disabled={committing || ocrLoading}
+                  onClick={() => void handleExtractOcr()}
                   className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-neutral-100 transition-colors hover:bg-white/18 disabled:opacity-50"
+                >
+                  <Scan size={14} />
+                  <span>{ocrLoading ? 'Okunuyor…' : 'Metni Çıkar'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Panoya Kopyala (Ctrl+C)"
+                  disabled={committing || ocrLoading}
+                  onClick={() => void handleCopyOnly()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-neutral-100 transition-colors hover:bg-white/18 disabled:opacity-50"
                 >
                   <Copy size={14} />
                   <span>Panoya Kopyala</span>
@@ -949,7 +1172,7 @@ export function ScreenshotOverlayApp() {
                 <button
                   type="button"
                   title="Panoya Kopyala ve Nota Kaydet (Enter)"
-                  disabled={committing}
+                  disabled={committing || ocrLoading}
                   onClick={() => void handleCommit()}
                   className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
                 >
@@ -1037,6 +1260,88 @@ export function ScreenshotOverlayApp() {
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {ocrText !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => {
+            setOcrText(null);
+            setOcrError(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-lg flex-col overflow-hidden rounded-md border"
+            style={{
+              backgroundColor: '#1e1c19',
+              borderColor: 'rgba(255, 255, 255, 0.16)',
+              color: '#f5f2eb',
+              boxShadow: '0 18px 48px rgba(0, 0, 0, 0.6)',
+            }}
+          >
+            <header className="flex items-center justify-between border-b border-white/12 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Scan size={15} style={{ color: '#fcd34d' }} />
+                <h2 className="text-xs font-semibold">Çıkarılan Metin (Yerel OCR)</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOcrText(null);
+                  setOcrError(null);
+                }}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 hover:bg-white/10 hover:text-white"
+              >
+                <X size={14} />
+              </button>
+            </header>
+
+            <div className="p-4">
+              {ocrError && (
+                <p className="mb-2 text-xs text-amber-300">{ocrError}</p>
+              )}
+              <textarea
+                value={ocrText}
+                onChange={(e) => setOcrText(e.target.value)}
+                rows={7}
+                placeholder="Metin bulunamadı…"
+                className="w-full resize-y rounded-md border border-white/15 bg-black/35 p-3 text-xs leading-relaxed text-neutral-100 outline-none select-text focus:border-amber-500"
+              />
+            </div>
+
+            <footer className="flex items-center justify-end gap-2 border-t border-white/12 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setOcrText(null);
+                  setOcrError(null);
+                }}
+                className="h-8 rounded-md border border-white/15 px-3 text-xs font-medium text-neutral-300 hover:bg-white/10"
+              >
+                Kapat
+              </button>
+              <button
+                type="button"
+                disabled={!ocrText.trim()}
+                onClick={() => void pinfoldApi.copyTextAndCloseOverlay(ocrText)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/18 disabled:opacity-40"
+              >
+                <Copy size={13.5} />
+                <span>Panoya Kopyala</span>
+              </button>
+              <button
+                type="button"
+                disabled={!ocrText.trim()}
+                onClick={() => void pinfoldApi.createNoteFromOcrText(ocrText)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-40"
+              >
+                <NotePencil size={13.5} />
+                <span>Yeni Nota Kaydet</span>
+              </button>
+            </footer>
+          </div>
         </div>
       )}
     </div>

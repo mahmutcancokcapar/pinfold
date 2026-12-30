@@ -512,7 +512,10 @@ pub fn close_quick_capture_window(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
-pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
+pub fn open_screenshot_overlay_window_with_mode(
+    app: &AppHandle,
+    mode: Option<&str>,
+) -> AppResult<()> {
     if let Some(existing) = app.get_webview_window(SCREENSHOT_OVERLAY_LABEL) {
         let _ = existing.close();
     }
@@ -525,10 +528,15 @@ pub fn open_screenshot_overlay_window(app: &AppHandle) -> AppResult<()> {
         height: 1080,
     });
 
+    let url_str = match mode {
+        Some(m) if !m.is_empty() => format!("screenshot-overlay.html?mode={}", m),
+        _ => "screenshot-overlay.html".to_string(),
+    };
+
     let window = WebviewWindowBuilder::new(
         app,
         SCREENSHOT_OVERLAY_LABEL,
-        WebviewUrl::App("screenshot-overlay.html".into()),
+        WebviewUrl::App(url_str.into()),
     )
     .title("Pinfold Ekran Yakalama")
     .position(primary.x as f64, primary.y as f64)

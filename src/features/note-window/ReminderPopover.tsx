@@ -1,15 +1,22 @@
 import { useState } from 'react';
-import { Bell, SpeakerHigh, SpeakerSlash, Trash } from '@phosphor-icons/react';
+import { ArrowsClockwise, Bell, SpeakerHigh, SpeakerSlash, Trash } from '@phosphor-icons/react';
 
-import type { NoteReminder } from '@/shared/types/note';
+import type { NoteReminder, RepeatRule } from '@/shared/types/note';
 
 interface ReminderPopoverProps {
   activeReminder: NoteReminder | null;
   defaultSound: boolean;
-  onSave: (remindAtIso: string, soundEnabled: boolean) => Promise<void>;
+  onSave: (remindAtIso: string, soundEnabled: boolean, repeatRule: RepeatRule) => Promise<void>;
   onDismiss: (reminderId: string) => Promise<void>;
   onClose: () => void;
 }
+
+const REPEAT_OPTIONS: { value: RepeatRule; label: string }[] = [
+  { value: 'none', label: 'Tek sefer' },
+  { value: 'daily', label: 'Her gün' },
+  { value: 'weekdays', label: 'Hafta içi' },
+  { value: 'weekly', label: 'Haftalık' },
+];
 
 function toLocalInputValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -30,10 +37,13 @@ export function ReminderPopover({
   const [soundEnabled, setSoundEnabled] = useState(
     activeReminder ? activeReminder.soundEnabled : defaultSound,
   );
+  const [repeatRule, setRepeatRule] = useState<RepeatRule>(
+    activeReminder ? activeReminder.repeatRule : 'none',
+  );
 
   const scheduleOffset = async (minutes: number) => {
     const target = new Date(Date.now() + minutes * 60_000);
-    await onSave(target.toISOString(), soundEnabled);
+    await onSave(target.toISOString(), soundEnabled, repeatRule);
     onClose();
   };
 
@@ -41,14 +51,14 @@ export function ReminderPopover({
     const target = new Date();
     target.setDate(target.getDate() + 1);
     target.setHours(9, 0, 0, 0);
-    await onSave(target.toISOString(), soundEnabled);
+    await onSave(target.toISOString(), soundEnabled, repeatRule);
     onClose();
   };
 
   const handleCustomSave = async () => {
     const parsed = new Date(dateTimeValue);
     if (Number.isNaN(parsed.getTime())) return;
-    await onSave(parsed.toISOString(), soundEnabled);
+    await onSave(parsed.toISOString(), soundEnabled, repeatRule);
     onClose();
   };
 
@@ -103,6 +113,33 @@ export function ReminderPopover({
         >
           Yarın 09:00
         </button>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-1 text-[10.5px] font-medium" style={{ color: 'var(--hub-ink-muted)' }}>
+          <ArrowsClockwise size={11.5} />
+          <span>Tekrarla</span>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          {REPEAT_OPTIONS.map((opt) => {
+            const active = repeatRule === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setRepeatRule(opt.value)}
+                className="rounded-md border px-2 py-1 text-[11px] font-medium transition-colors"
+                style={{
+                  borderColor: active ? 'var(--hub-accent)' : 'var(--hub-border)',
+                  backgroundColor: active ? 'var(--hub-accent-soft)' : 'var(--hub-sidebar)',
+                  color: active ? 'var(--hub-accent)' : 'var(--hub-ink-muted)',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">

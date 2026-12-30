@@ -148,6 +148,10 @@ export const pinfoldApi = {
   saveRecordedVideo: (destPath: string) => invoke<void>('save_recorded_video', { destPath }),
   attachRecordedVideoToNote: () => invoke<Note>('attach_recorded_video_to_note'),
   closeVideoPreview: () => invoke<void>('close_video_preview'),
+  extractTextFromPng: (pngBytes: number[]) => invoke<string>('extract_text_from_png', { pngBytes }),
+  copyTextAndCloseOverlay: (text: string) => invoke<void>('copy_text_and_close_overlay', { text }),
+  createNoteFromOcrText: (text: string) => invoke<Note>('create_note_from_ocr_text', { text }),
+  openColorPicker: () => invoke<void>('open_color_picker'),
 
   onNotesChanged: (handler: (noteId: string) => void): Promise<UnlistenFn> =>
     listen<string>('pinfold:notes-changed', (event) => handler(event.payload)),

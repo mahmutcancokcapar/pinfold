@@ -693,11 +693,12 @@ export function NoteWindowApp() {
               <ReminderPopover
                 activeReminder={activeReminder}
                 defaultSound={settings.reminderSoundEnabled}
-                onSave={async (remindAt, soundEnabled) => {
+                onSave={async (remindAt, soundEnabled, repeatRule) => {
                   const saved = await pinfoldApi.upsertReminder({
                     noteId: note.id,
                     remindAt,
                     soundEnabled,
+                    repeatRule,
                   });
                   setActiveReminder(saved);
                 }}
@@ -752,8 +753,8 @@ export function NoteWindowApp() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await pinfoldApi.completeReminder(activeReminder.id);
-                    setActiveReminder(null);
+                    const next = await pinfoldApi.completeReminder(activeReminder.id);
+                    setActiveReminder(next.status === 'pending' ? next : null);
                   }}
                   className="inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-[10.5px] font-semibold text-white"
                   style={{ backgroundColor: 'var(--note-accent)' }}

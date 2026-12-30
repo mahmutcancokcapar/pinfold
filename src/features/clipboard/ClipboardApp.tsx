@@ -7,6 +7,7 @@ import {
   ClipboardText,
   Code,
   Copy,
+  Eyedropper,
   ImageSquare,
   LinkSimple,
   MagnifyingGlass,
@@ -265,6 +266,16 @@ export function ClipboardApp() {
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            title="Ekrandan Renk Al (Damlalık)"
+            onClick={() => void pinfoldApi.openColorPicker()}
+            className="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            style={{ color: 'var(--hub-ink-muted)' }}
+          >
+            <Eyedropper size={14.5} />
+          </button>
+
           <button
             type="button"
             title={paused ? 'Pano Kaydını Sürdür' : 'Pano Kaydını Duraklat (Gizlilik Modu)'}
