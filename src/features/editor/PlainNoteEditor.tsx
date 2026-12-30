@@ -49,14 +49,23 @@ export function PlainNoteEditor({
     onFindCountRef.current?.(matches.length);
   }, [matches.length]);
 
+  const lastNavNonceRef = useRef(0);
+
   useEffect(() => {
-    if (findNavNonce === 0 || matches.length === 0) return;
+    if (findNavNonce === 0 || findNavNonce === lastNavNonceRef.current || matches.length === 0) {
+      return;
+    }
+    lastNavNonceRef.current = findNavNonce;
     const clamped = ((findActiveIndex % matches.length) + matches.length) % matches.length;
     const match = matches[clamped];
     const el = textareaRef.current;
     if (!match || !el) return;
+    const prevActive = document.activeElement;
     el.focus();
     el.setSelectionRange(match.start, match.end);
+    if (prevActive instanceof HTMLElement && prevActive !== el) {
+      prevActive.focus();
+    }
   }, [findActiveIndex, findNavNonce, matches]);
 
   const syncMath = useCallback(

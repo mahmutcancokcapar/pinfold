@@ -71,6 +71,7 @@ export function NoteWindowApp() {
   const [findMatchCount, setFindMatchCount] = useState(0);
   const [findActiveIndex, setFindActiveIndex] = useState(0);
   const [findNavNonce, setFindNavNonce] = useState(0);
+  const [findFocusNonce, setFindFocusNonce] = useState(0);
   const [focusTimer, setFocusTimer] = useState<FocusTimerState | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
@@ -451,6 +452,7 @@ export function NoteWindowApp() {
       if (key === 'f' && !event.shiftKey && note && !note.window.isCollapsed && !(note.isLocked && !unlocked)) {
         event.preventDefault();
         setFindOpen(true);
+        setFindFocusNonce((n) => n + 1);
       } else if (key === 't' && event.shiftKey && note && !note.window.isCollapsed) {
         event.preventDefault();
         togglePopover('timer');
@@ -981,6 +983,7 @@ export function NoteWindowApp() {
                   query={findQuery}
                   matchCount={findMatchCount}
                   activeIndex={findActiveIndex}
+                  focusNonce={findFocusNonce}
                   onQueryChange={(next) => {
                     setFindQuery(next);
                     setFindActiveIndex(0);

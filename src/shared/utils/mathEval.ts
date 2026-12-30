@@ -25,23 +25,41 @@ function tokenize(input: string): Token[] | null {
     }
 
     if ((ch >= '0' && ch <= '9') || ch === '.' || ch === ',') {
-      let numStr = '';
-      let seenDot = false;
+      let rawNum = '';
       while (i < s.length) {
         const c = s[i]!;
-        if (c >= '0' && c <= '9') {
-          numStr += c;
-          i += 1;
-        } else if ((c === '.' || c === ',') && !seenDot) {
-          seenDot = true;
-          numStr += '.';
+        if ((c >= '0' && c <= '9') || c === '.' || c === ',') {
+          rawNum += c;
           i += 1;
         } else {
           break;
         }
       }
-      if (numStr === '.' || numStr.length === 0) return null;
-      const val = Number(numStr);
+      const lastDot = rawNum.lastIndexOf('.');
+      const lastComma = rawNum.lastIndexOf(',');
+      let normalized = rawNum;
+      if (lastDot !== -1 && lastComma !== -1) {
+        if (lastComma > lastDot) {
+          normalized = rawNum.replace(/\./g, '').replace(',', '.');
+        } else {
+          normalized = rawNum.replace(/,/g, '');
+        }
+      } else if (lastComma !== -1) {
+        const parts = rawNum.split(',');
+        if (parts.length > 2) return null;
+        normalized = rawNum.replace(',', '.');
+      } else if (lastDot !== -1) {
+        const parts = rawNum.split('.');
+        if (parts.length > 2) {
+          if (parts.slice(1).every((p) => p.length === 3)) {
+            normalized = parts.join('');
+          } else {
+            return null;
+          }
+        }
+      }
+      if (normalized === '.' || normalized.length === 0) return null;
+      const val = Number(normalized);
       if (!Number.isFinite(val)) return null;
       tokens.push({ kind: 'num', value: val });
       continue;
@@ -103,8 +121,11 @@ export function evaluateMathExpression(raw: string): number | null {
       const right = parseMulDiv();
       if (right === null) return null;
 
-      const endedWithPct = pos > rightStart && tokens[pos - 1]?.kind === 'pct';
-      if (endedWithPct) {
+      const simplePct =
+        pos - rightStart === 2 &&
+        tokens[rightStart]?.kind === 'num' &&
+        tokens[rightStart + 1]?.kind === 'pct';
+      if (simplePct) {
         const pctAmount: number = left * right;
         left = op === '+' ? left + pctAmount : left - pctAmount;
       } else {
@@ -117,7 +138,7 @@ export function evaluateMathExpression(raw: string): number | null {
   }
 
   function parseMulDiv(): number | null {
-    const first = parsePower();
+    const first = parseUnary();
     if (first === null) return null;
     let left: number = first;
 
@@ -128,30 +149,14 @@ export function evaluateMathExpression(raw: string): number | null {
       }
       const op = next.value;
       consume();
-      const right = parsePower();
+      const right = parseUnary();
       if (right === null) return null;
-      if (op === '/' && Math.abs(right) < 1e-12) return null;
+      if (op === '/' && right === 0) return null;
       left = op === '*' ? left * right : left / right;
       if (!Number.isFinite(left)) return null;
     }
 
     return left;
-  }
-
-  function parsePower(): number | null {
-    const base = parseUnary();
-    if (base === null) return null;
-
-    const next = peek();
-    if (next && next.kind === 'op' && next.value === '^') {
-      consume();
-      const exp = parsePower();
-      if (exp === null) return null;
-      const res = Math.pow(base, exp);
-      return Number.isFinite(res) ? res : null;
-    }
-
-    return base;
   }
 
   function parseUnary(): number | null {
@@ -162,7 +167,23 @@ export function evaluateMathExpression(raw: string): number | null {
       if (val === null) return null;
       return next.value === '-' ? -val : val;
     }
-    return parsePostfix();
+    return parsePower();
+  }
+
+  function parsePower(): number | null {
+    const base = parsePostfix();
+    if (base === null) return null;
+
+    const next = peek();
+    if (next && next.kind === 'op' && next.value === '^') {
+      consume();
+      const exp = parseUnary();
+      if (exp === null) return null;
+      const res = Math.pow(base, exp);
+      return Number.isFinite(res) ? res : null;
+    }
+
+    return base;
   }
 
   function parsePostfix(): number | null {

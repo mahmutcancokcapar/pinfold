@@ -5,6 +5,7 @@ interface NoteFindBarProps {
   query: string;
   matchCount: number;
   activeIndex: number;
+  focusNonce: number;
   onQueryChange: (next: string) => void;
   onNext: () => void;
   onPrev: () => void;
@@ -15,6 +16,7 @@ export function NoteFindBar({
   query,
   matchCount,
   activeIndex,
+  focusNonce,
   onQueryChange,
   onNext,
   onPrev,
@@ -25,7 +27,10 @@ export function NoteFindBar({
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
-  }, []);
+  }, [focusNonce]);
+
+  const safeActiveIndex =
+    matchCount > 0 ? ((activeIndex % matchCount) + matchCount) % matchCount : 0;
 
   return (
     <div
@@ -65,7 +70,7 @@ export function NoteFindBar({
           className="shrink-0 font-mono text-[10.5px] font-medium tabular-nums"
           style={{ color: matchCount > 0 ? 'var(--note-muted)' : 'var(--hub-danger)' }}
         >
-          {matchCount > 0 ? `${activeIndex + 1}/${matchCount}` : '0/0'}
+          {matchCount > 0 ? `${safeActiveIndex + 1}/${matchCount}` : '0/0'}
         </span>
       )}
 
